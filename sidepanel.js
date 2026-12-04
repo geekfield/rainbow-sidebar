@@ -61,6 +61,11 @@ const state = {
   aiOpen: false,
   lastAiPrompt: "",
   searchNavIndex: -1,
+  railView: "feed", // "feed" | "apps" | "folders" | "todos" | "devices"
+  railSpacesShowAll: false,
+  appsFilterBySpace: false,
+  customAppFormOpen: false,
+  helpOpen: false,
   calendar: { open: false, loading: false, connected: false, needsClientId: false, needsAuth: false, dayOffset: 0, events: [], error: "" },
   undoKind: "tabs", // "tabs" | "calendar"
 };
@@ -152,6 +157,32 @@ const els = {
   aiPrompt: document.getElementById("ai-prompt"),
   aiSendBtn: document.getElementById("ai-send-btn"),
   aiSendLabel: document.getElementById("ai-send-label"),
+  // Prism Rail Elements
+  topbarNewTabBtn: document.getElementById("topbar-new-tab-btn"),
+  layoutToggleBtn: document.getElementById("layout-toggle-btn"),
+  miniRail: document.getElementById("mini-rail"),
+  railHomeBtn: document.getElementById("rail-home-btn"),
+  railSpacesBtn: document.getElementById("rail-spaces-btn"),
+  railAiBtn: document.getElementById("rail-ai-btn"),
+  railCalBtn: document.getElementById("rail-cal-btn"),
+  railCalDot: document.getElementById("rail-cal-dot"),
+  railTodoDot: document.getElementById("rail-todo-dot"),
+  railDevicesDot: document.getElementById("rail-devices-dot"),
+  railUnsortedDot: document.getElementById("rail-unsorted-dot"),
+  railNewTabBtn: document.getElementById("rail-new-tab-btn"),
+  railOrganizeBtn: document.getElementById("rail-organize-btn"),
+  railHelpBtn: document.getElementById("rail-help-btn"),
+  railSettingsBtn: document.getElementById("rail-settings-btn"),
+  railSpacesStack: document.getElementById("rail-spaces-stack"),
+  railAppsPage: document.getElementById("rail-apps-page"),
+  railTodosHeader: document.getElementById("rail-todos-header"),
+  railPinActiveBtn: document.getElementById("rail-pin-active-btn"),
+  railTreeDivider: document.getElementById("rail-tree-divider"),
+  railAskAiFab: document.getElementById("rail-ask-ai-fab"),
+  railThemeBtn: document.getElementById("rail-theme-btn"),
+  railThemeIcon: document.getElementById("rail-theme-icon"),
+  shortcutsPopover: document.getElementById("shortcuts-popover"),
+  shortcutsCloseBtn: document.getElementById("shortcuts-close-btn"),
 };
 
 const systemLightMedia = window.matchMedia("(prefers-color-scheme: light)");
@@ -161,6 +192,16 @@ function resolveEffectiveTheme(themeMode) {
   return THEME_MODES.includes(themeMode) ? themeMode : "dark";
 }
 
+function isRailLayout() {
+  return (state.settings.sidebarLayout || "rail") !== "classic";
+}
+
+function getFontTier(sizePx) {
+  if (sizePx >= 19) return "xl";
+  if (sizePx >= 16) return "lg";
+  return "normal";
+}
+
 function applyAppearance(settings) {
   const clamped = Math.min(
     FONT_SIZE_BOUNDS.MAX,
@@ -168,18 +209,45 @@ function applyAppearance(settings) {
   );
   const mode = settings.themeMode || "auto";
   const effectiveTheme = resolveEffectiveTheme(mode);
+  const layoutMode = settings.sidebarLayout === "classic" ? "classic" : "rail";
+  const fontTier = getFontTier(clamped);
   document.documentElement.style.setProperty("--ui-font-size", `${clamped}px`);
   document.documentElement.dataset.glow = settings.glowMode || "subtle";
   document.documentElement.dataset.density = settings.density || "slim";
   document.documentElement.dataset.theme = effectiveTheme;
+  document.documentElement.dataset.layout = layoutMode;
+  document.documentElement.dataset.fontTier = fontTier;
+  document.documentElement.dataset.fontWrap = clamped >= 17 ? "true" : "false";
   els.fontSizeLabel.textContent = `${clamped}px`;
   els.fontDecBtn.disabled = clamped <= FONT_SIZE_BOUNDS.MIN;
   els.fontIncBtn.disabled = clamped >= FONT_SIZE_BOUNDS.MAX;
+  if (els.searchInput) {
+    els.searchInput.placeholder =
+      fontTier === "xl"
+        ? "Search..."
+        : fontTier === "lg"
+          ? "Search tabs..."
+          : "Search tabs & folders...";
+  }
+  if (els.bookmarksTitle) {
+    els.bookmarksTitle.textContent = fontTier === "normal" ? "Saved Folders" : "Folders";
+  }
+  const meta = THEME_META[mode] || THEME_META.auto;
+  const label = mode === "auto" ? `Auto (${effectiveTheme})` : meta.label;
   if (els.themeIcon && els.themeToggleBtn) {
-    const meta = THEME_META[mode] || THEME_META.auto;
     els.themeIcon.textContent = meta.icon;
-    const label = mode === "auto" ? `Auto (${effectiveTheme})` : meta.label;
     els.themeToggleBtn.title = `Theme: ${label} — Click or press T to cycle · Right-click to pick theme`;
+  }
+  if (els.railThemeIcon && els.railThemeBtn) {
+    els.railThemeIcon.textContent = meta.icon;
+    els.railThemeBtn.title = `Theme: ${label} — Click to cycle · Right-click to pick theme`;
+  }
+  if (els.layoutToggleBtn) {
+    els.layoutToggleBtn.setAttribute("aria-pressed", String(layoutMode === "rail"));
+    els.layoutToggleBtn.title =
+      layoutMode === "rail"
+        ? "Layout: Prism Rail — Click to switch to Classic sidebar"
+        : "Layout: Classic — Click to switch to Prism Rail sidebar";
   }
 }
 
@@ -483,6 +551,8 @@ function syncCalendarUi() {
   els.calendarStrip.classList.toggle("hidden", !open);
   els.calendarToggleBtn.classList.toggle("active", open);
   els.calendarToggleBtn.setAttribute("aria-expanded", String(open));
+  els.railCalBtn?.classList.toggle("active", open);
+  els.railCalBtn?.setAttribute("aria-expanded", String(open));
   applyCalendarHeight(state.settings.calendarHeightPx || 0);
 }
 
@@ -534,8 +604,10 @@ function renderCalendarStrip() {
   if (count > 0) {
     els.calBtnCount.textContent = String(count);
     els.calBtnCount.classList.remove("hidden");
+    els.railCalDot?.classList.remove("hidden");
   } else {
     els.calBtnCount.classList.add("hidden");
+    els.railCalDot?.classList.add("hidden");
   }
 
   if (!state.calendar.open) return;
@@ -824,6 +896,554 @@ function renderSpacePins() {
   }
 }
 
+function createRailFolderIconEl() {
+  const wrap = document.createElement("span");
+  wrap.className = "rail-folder-svg";
+  wrap.setAttribute("aria-hidden", "true");
+  wrap.innerHTML =
+    '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" width="16" height="16"><path d="M2.6 5.6A1.7 1.7 0 0 1 4.3 3.9h3.3l1.6 1.8h6.5a1.7 1.7 0 0 1 1.7 1.7v7a1.7 1.7 0 0 1-1.7 1.7H4.3a1.7 1.7 0 0 1-1.7-1.7V5.6Z" stroke-linejoin="round"/></svg>';
+  return wrap;
+}
+
+function createRailChevronEl() {
+  const wrap = document.createElement("span");
+  wrap.className = "rail-folder-chevron";
+  wrap.setAttribute("aria-hidden", "true");
+  wrap.innerHTML =
+    '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" width="12" height="12"><path d="M4.2 6.2L8 9.8l3.8-3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  return wrap;
+}
+
+const RAIL_FAVORITE_SPACE_IDS = ["work", "dev", "creative", "personal"];
+
+const RAIL_LAUNCHPAD_CATEGORIES = [
+  {
+    id: "workspace",
+    title: "Workspace",
+    items: [
+      { title: "Dashboard", sub: "New Tab Home", icon: "🌈", url: "__HOME__" },
+      { title: "Gmail", sub: "mail.google.com", icon: "📬", url: "https://mail.google.com", spaces: ["work", "personal"] },
+      { title: "Calendar", sub: "calendar.google.com", icon: "📅", url: "https://calendar.google.com", spaces: ["work", "personal"] },
+      { title: "Drive", sub: "drive.google.com", icon: "📁", url: "https://drive.google.com", spaces: ["work", "creative"] },
+    ],
+  },
+  {
+    id: "build",
+    title: "Build & Design",
+    items: [
+      { title: "GitHub", sub: "github.com", icon: "⚡", url: "https://github.com", spaces: ["dev"] },
+      { title: "Linear", sub: "linear.app", icon: "📐", url: "https://linear.app", spaces: ["dev", "work"] },
+      { title: "Figma", sub: "figma.com", icon: "🎨", url: "https://www.figma.com", spaces: ["creative", "dev"] },
+      { title: "Vercel", sub: "vercel.com", icon: "▲", url: "https://vercel.com", spaces: ["dev"] },
+    ],
+  },
+  {
+    id: "knowledge",
+    title: "Knowledge & AI",
+    items: [
+      { title: "Notion", sub: "notion.so", icon: "📝", url: "https://www.notion.so", spaces: ["work", "personal"] },
+      { title: "Slack", sub: "app.slack.com", icon: "💬", url: "https://app.slack.com", spaces: ["work", "dev"] },
+      { title: "Gemini", sub: "gemini.google.com", icon: "✦", url: "https://gemini.google.com", spaces: ["dev", "work", "creative"] },
+      { title: "Claude", sub: "claude.ai", icon: "✨", url: "https://claude.ai", spaces: ["dev", "work", "creative"] },
+    ],
+  },
+];
+
+function renderRailSpacesStack() {
+  if (!els.railSpacesStack) return;
+  if (!isRailLayout() || (state.railView !== "feed" && state.railView !== "folders")) {
+    els.railSpacesStack.classList.add("hidden");
+    return;
+  }
+  els.railSpacesStack.classList.remove("hidden");
+  els.railSpacesStack.innerHTML = "";
+
+  const visible = getVisibleSpaces(state.settings);
+  const activeSpace = getActiveSpace();
+  const expanded = state.settings.railSpacesExpanded !== false && state.railView === "feed";
+  els.railSpacesBtn?.classList.toggle("active", expanded && state.railSpacesShowAll);
+
+  let stackSpaces = [activeSpace];
+  if (expanded) {
+    if (state.railSpacesShowAll) {
+      stackSpaces = [activeSpace, ...visible.filter((s) => s.id !== activeSpace.id)];
+    } else {
+      const quickRest = visible.filter(
+        (s) => s.id !== activeSpace.id && (RAIL_FAVORITE_SPACE_IDS.includes(s.id) || s.id === "all")
+      );
+      stackSpaces = [activeSpace, ...quickRest.slice(0, 3)];
+    }
+  }
+
+  for (const space of stackSpaces) {
+    const isActive = space.id === activeSpace.id;
+    const displayName = space.displayName || space.name;
+
+    const card = document.createElement("div");
+    card.className = `rail-space-card${isActive ? " active" : ""}`;
+    card.setAttribute("role", "button");
+    card.tabIndex = 0;
+    card.draggable = true;
+    card.dataset.spaceId = space.id;
+    card.style.setProperty("--pill-accent", space.accent || "#c084fc");
+    card.title =
+      space.id === "all"
+        ? `${displayName} — Click to switch · Drag to reorder`
+        : `${displayName} — Click to switch · Right-click to rename · Drag to reorder`;
+
+    const icon = document.createElement("span");
+    icon.className = "rail-space-icon";
+    icon.textContent = space.icon;
+
+    const title = document.createElement("span");
+    title.className = "rail-space-title";
+    title.textContent = displayName;
+
+    const badges = document.createElement("span");
+    badges.className = "rail-space-badges";
+
+    const dash = state.settings.spaceDashboards?.[space.id] || null;
+    if (dash?.url) {
+      const dashBtn = document.createElement("button");
+      dashBtn.type = "button";
+      dashBtn.className = "rail-space-mini-badge";
+      dashBtn.textContent = `${dash.label || "Dash"} ↗`;
+      dashBtn.title = `Open ${displayName} dashboard (${dash.url})`;
+      dashBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        openOrFocusUrl(dash.url);
+      });
+      badges.appendChild(dashBtn);
+    }
+
+    if (!dash?.url && !isActive) {
+      const pipWrap = document.createElement("span");
+      pipWrap.className = "rail-space-mini-badge";
+      const pip = document.createElement("span");
+      pip.className = "rail-space-dot-pip";
+      pipWrap.appendChild(pip);
+      badges.appendChild(pipWrap);
+    }
+
+    if (isActive && state.railView === "feed") {
+      if (expanded && visible.length > stackSpaces.length) {
+        const moreBtn = document.createElement("button");
+        moreBtn.type = "button";
+        moreBtn.className = "rail-space-mini-badge";
+        moreBtn.textContent = `+${visible.length - stackSpaces.length}`;
+        moreBtn.title = "Show all workspaces";
+        moreBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          state.railSpacesShowAll = true;
+          renderRailSpacesStack();
+        });
+        badges.appendChild(moreBtn);
+      } else if (expanded && state.railSpacesShowAll) {
+        const compactBtn = document.createElement("button");
+        compactBtn.type = "button";
+        compactBtn.className = "rail-space-mini-badge";
+        compactBtn.textContent = "Top";
+        compactBtn.title = "Show top workspaces only";
+        compactBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          state.railSpacesShowAll = false;
+          renderRailSpacesStack();
+        });
+        badges.appendChild(compactBtn);
+      }
+
+      const collapseBtn = document.createElement("button");
+      collapseBtn.type = "button";
+      collapseBtn.className = "rail-space-mini-badge";
+      collapseBtn.textContent = expanded ? "▴" : "▾";
+      collapseBtn.title = expanded
+        ? "Collapse to active workspace only"
+        : "Expand quick-switch workspace cards";
+      collapseBtn.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        const nextExpanded = !expanded;
+        state.settings.railSpacesExpanded = nextExpanded;
+        if (!nextExpanded) state.railSpacesShowAll = false;
+        renderRailSpacesStack();
+        await saveSettings({ railSpacesExpanded: nextExpanded });
+      });
+      badges.appendChild(collapseBtn);
+    }
+
+    card.append(icon, title, badges);
+    card.addEventListener("click", () => selectSpace(space.id));
+    card.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        selectSpace(space.id);
+      }
+    });
+
+    card.addEventListener("dragstart", (e) => {
+      state.dragSpaceId = space.id;
+      state.dragHandledInside = true;
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = "move";
+        e.dataTransfer.setData("text/x-space-id", space.id);
+      }
+    });
+    card.addEventListener("dragover", (e) => {
+      const srcId = state.dragSpaceId || e.dataTransfer?.getData("text/x-space-id");
+      if (!srcId || srcId === space.id) return;
+      e.preventDefault();
+      card.classList.add("drag-over");
+    });
+    card.addEventListener("dragleave", () => card.classList.remove("drag-over"));
+    card.addEventListener("drop", async (e) => {
+      const srcId = e.dataTransfer?.getData("text/x-space-id") || state.dragSpaceId;
+      card.classList.remove("drag-over");
+      if (!srcId || srcId === space.id) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const nextOrder = reorderSpaceList(state.settings, srcId, space.id);
+      state.settings.spaceOrder = nextOrder;
+      renderAll();
+      await saveSettings({ spaceOrder: nextOrder });
+    });
+    card.addEventListener("dragend", () => {
+      state.dragSpaceId = null;
+      state.dragHandledInside = false;
+      els.railSpacesStack
+        ?.querySelectorAll(".rail-space-card")
+        .forEach((el) => el.classList.remove("drag-over"));
+    });
+
+    if (space.id !== "all") {
+      card.addEventListener("contextmenu", async (e) => {
+        e.preventDefault();
+        await promptRenameWorkspace(space);
+      });
+    }
+
+    els.railSpacesStack.appendChild(card);
+  }
+}
+
+function renderRailAppsPage() {
+  if (!els.railAppsPage) return;
+  const visible = isRailLayout() && state.railView === "apps";
+  els.railAppsPage.classList.toggle("hidden", !visible);
+  if (!visible) return;
+
+  els.railAppsPage.innerHTML = "";
+  const activeSpace = getActiveSpace();
+  const openDomains = new Set();
+  const openNorms = new Set();
+  for (const t of state.openTabs) {
+    const u = unwrapTabUrl(t.url || "");
+    if (!u) continue;
+    openNorms.add(normalizeUrlForDedup(u));
+    const d = getDomain(u);
+    if (d) openDomains.add(d);
+  }
+
+  const head = document.createElement("div");
+  head.className = "rail-subpage-head";
+  const title = document.createElement("span");
+  title.className = "rail-subpage-title";
+  title.textContent = "Apps Launchpad";
+
+  const actions = document.createElement("div");
+  actions.className = "rail-subpage-actions";
+
+  if (activeSpace.id !== "all") {
+    const filterBtn = document.createElement("button");
+    filterBtn.type = "button";
+    filterBtn.className = "inline-action";
+    filterBtn.textContent = state.appsFilterBySpace
+      ? `${activeSpace.icon} ${activeSpace.displayName || activeSpace.name}`
+      : "All Apps";
+    filterBtn.title = "Toggle filtering apps by active Space";
+    filterBtn.addEventListener("click", () => {
+      state.appsFilterBySpace = !state.appsFilterBySpace;
+      renderRailAppsPage();
+    });
+    actions.appendChild(filterBtn);
+  }
+
+  const addCustomBtn = document.createElement("button");
+  addCustomBtn.type = "button";
+  addCustomBtn.className = "inline-action";
+  addCustomBtn.textContent = state.customAppFormOpen ? "Cancel" : "+ Custom App";
+  addCustomBtn.addEventListener("click", () => {
+    state.customAppFormOpen = !state.customAppFormOpen;
+    renderRailAppsPage();
+  });
+  actions.appendChild(addCustomBtn);
+  head.append(title, actions);
+  els.railAppsPage.appendChild(head);
+
+  if (state.customAppFormOpen) {
+    const activeTab = state.openTabs.find((t) => t.active && isArchivableUrl(t.url));
+    const activeReal = activeTab ? unwrapTab(activeTab) : null;
+    const form = document.createElement("form");
+    form.className = "rail-inline-form";
+
+    const nameIn = document.createElement("input");
+    nameIn.type = "text";
+    nameIn.placeholder = "App name (e.g. Stripe Dashboard)";
+    nameIn.value = activeReal ? (activeReal.title || "").split(/[—–|·-]/)[0].trim().slice(0, 32) : "";
+    nameIn.required = true;
+
+    const urlIn = document.createElement("input");
+    urlIn.type = "text";
+    urlIn.placeholder = "https://...";
+    urlIn.value = activeReal?.url || "";
+    urlIn.required = true;
+
+    const row = document.createElement("div");
+    row.className = "rail-inline-row";
+    const saveBtn = document.createElement("button");
+    saveBtn.type = "submit";
+    saveBtn.className = "row-btn";
+    saveBtn.textContent = "Save App Tile";
+    row.appendChild(saveBtn);
+
+    form.append(nameIn, urlIn, row);
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const rawName = nameIn.value.trim().slice(0, 40);
+      let rawUrl = urlIn.value.trim();
+      if (rawUrl && !/^https?:\/\//i.test(rawUrl)) rawUrl = `https://${rawUrl}`;
+      if (!rawName || !/^https?:\/\//i.test(rawUrl)) return;
+      const prev = Array.isArray(state.settings.customLaunchpadApps)
+        ? state.settings.customLaunchpadApps
+        : [];
+      const next = [...prev.filter((a) => a.url !== rawUrl), { title: rawName, url: rawUrl, category: "Custom" }];
+      state.settings.customLaunchpadApps = next;
+      state.customAppFormOpen = false;
+      await saveSettings({ customLaunchpadApps: next });
+      renderRailAppsPage();
+      showBanner(`Added "${rawName}" to Apps Launchpad.`);
+    });
+    els.railAppsPage.appendChild(form);
+  }
+
+  const customList = Array.isArray(state.settings.customLaunchpadApps)
+    ? state.settings.customLaunchpadApps
+    : [];
+  const allCategories = [...RAIL_LAUNCHPAD_CATEGORIES];
+  if (customList.length > 0) {
+    allCategories.unshift({
+      id: "custom",
+      title: "Custom Apps",
+      items: customList.map((c) => ({
+        title: c.title,
+        sub: getDomain(c.url) || c.url,
+        icon: "",
+        url: c.url,
+        isCustom: true,
+      })),
+    });
+  }
+
+  let renderedCount = 0;
+  for (const cat of allCategories) {
+    const items = cat.items.filter((it) => {
+      if (state.appsFilterBySpace && activeSpace.id !== "all" && Array.isArray(it.spaces)) {
+        if (!it.spaces.includes(activeSpace.id)) return false;
+      }
+      return matchesSearch(it.title, it.url === "__HOME__" ? "dashboard home" : it.url, cat.title);
+    });
+    if (items.length === 0) continue;
+    renderedCount += items.length;
+
+    const block = document.createElement("div");
+    block.className = "apps-cat-block";
+    const lbl = document.createElement("div");
+    lbl.className = "apps-cat-label";
+    lbl.textContent = cat.title;
+    const grid = document.createElement("div");
+    grid.className = "rail-apps-grid";
+
+    for (const item of items) {
+      const tile = document.createElement("button");
+      tile.type = "button";
+      tile.className = "rail-app-tile";
+      const targetUrl =
+        item.url === "__HOME__"
+          ? chrome.runtime?.getURL
+            ? chrome.runtime.getURL("home.html")
+            : "home.html"
+          : item.url;
+      const domain = item.url === "__HOME__" ? "" : getDomain(targetUrl);
+      const isOpen =
+        openNorms.has(normalizeUrlForDedup(targetUrl)) || (domain && openDomains.has(domain));
+
+      tile.title = item.isCustom
+        ? `${item.title}\n${targetUrl}\nClick to open · Right-click to pin or remove`
+        : `${item.title}\n${targetUrl}\nClick to open · Right-click to pin`;
+
+      const glyph = document.createElement("span");
+      glyph.className = "rail-app-glyph";
+      if (item.icon) {
+        glyph.textContent = item.icon;
+      } else {
+        glyph.appendChild(createFaviconEl("", targetUrl));
+      }
+
+      const meta = document.createElement("span");
+      meta.className = "rail-app-meta";
+      const nameEl = document.createElement("span");
+      nameEl.className = "rail-app-name";
+      nameEl.textContent = item.title;
+      const subEl = document.createElement("span");
+      subEl.className = "rail-app-sub";
+      subEl.textContent = item.sub || domain;
+      meta.append(nameEl, subEl);
+
+      tile.append(glyph, meta);
+      if (isOpen) {
+        const liveDot = document.createElement("span");
+        liveDot.className = "rail-app-live";
+        liveDot.title = "Currently open";
+        tile.appendChild(liveDot);
+      }
+
+      tile.addEventListener("click", () => {
+        if (item.url === "__HOME__") {
+          els.dashboardBtn?.click();
+        } else {
+          openOrFocusUrl(targetUrl);
+        }
+      });
+
+      tile.addEventListener("contextmenu", (e) => {
+        if (item.url === "__HOME__") return;
+        e.preventDefault();
+        e.stopPropagation();
+        closeTabContextMenu();
+        const menu = document.createElement("div");
+        menu.className = "arc-context-menu";
+        menu.setAttribute("role", "menu");
+        const pinItem = document.createElement("button");
+        pinItem.type = "button";
+        pinItem.className = "arc-ctx-item";
+        pinItem.textContent = "📌 Pin to Favorites";
+        pinItem.addEventListener("click", async () => {
+          closeTabContextMenu();
+          await chrome.runtime
+            .sendMessage({
+              type: "SYNC_PINNED_FAVORITE",
+              action: "upsert",
+              url: targetUrl,
+              title: item.title,
+            })
+            .catch(() => {});
+          await chrome.tabs.create({ url: targetUrl, pinned: true, active: false }).catch(() => {});
+          showBanner(`Pinned "${item.title}".`);
+          await fetchAllData();
+        });
+        menu.appendChild(pinItem);
+
+        if (item.isCustom) {
+          const delItem = document.createElement("button");
+          delItem.type = "button";
+          delItem.className = "arc-ctx-item danger";
+          delItem.textContent = "🗑 Remove Custom App";
+          delItem.addEventListener("click", async () => {
+            closeTabContextMenu();
+            const next = (state.settings.customLaunchpadApps || []).filter((a) => a.url !== targetUrl);
+            state.settings.customLaunchpadApps = next;
+            await saveSettings({ customLaunchpadApps: next });
+            renderRailAppsPage();
+            showBanner(`Removed "${item.title}".`);
+          });
+          menu.appendChild(delItem);
+        }
+
+        document.body.appendChild(menu);
+        const rect = menu.getBoundingClientRect();
+        menu.style.left = `${Math.min(Math.max(6, e.clientX), Math.max(6, window.innerWidth - rect.width - 8))}px`;
+        menu.style.top = `${Math.min(Math.max(6, e.clientY), Math.max(6, window.innerHeight - rect.height - 8))}px`;
+        activeContextMenuEl = menu;
+      });
+
+      grid.appendChild(tile);
+    }
+
+    block.append(lbl, grid);
+    els.railAppsPage.appendChild(block);
+  }
+
+  if (renderedCount === 0) {
+    const empty = document.createElement("div");
+    empty.className = "empty-state";
+    empty.textContent = "No apps match your search.";
+    els.railAppsPage.appendChild(empty);
+  }
+}
+
+function renderRailTodosSubpage() {
+  if (!els.railTodosHeader) return;
+  const visible = isRailLayout() && state.railView === "todos";
+  els.railTodosHeader.classList.toggle("hidden", !visible);
+  if (!visible) return;
+
+  if (!els.railTodosHeader.querySelector("form")) {
+    els.railTodosHeader.innerHTML = "";
+    const head = document.createElement("div");
+    head.className = "rail-subpage-head";
+    const title = document.createElement("span");
+    title.className = "rail-subpage-title";
+    title.textContent = "To-Do List";
+    head.appendChild(title);
+
+    const form = document.createElement("form");
+    form.className = "todo-quick-form";
+    const input = document.createElement("input");
+    input.type = "text";
+    input.placeholder = "Quick task or paste URL…";
+    input.setAttribute("aria-label", "Quick add To-Do task or URL");
+    const btn = document.createElement("button");
+    btn.type = "submit";
+    btn.className = "inline-action";
+    btn.textContent = "+ Add";
+    form.append(input, btn);
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const val = input.value.trim();
+      if (!val) return;
+      input.value = "";
+      if (/^https?:\/\//i.test(val)) {
+        await addTabToTodo(val, getDomain(val) || val);
+      } else if (/^[a-z0-9.-]+\.[a-z]{2,}(\/.*)?$/i.test(val) && !val.includes(" ")) {
+        await addTabToTodo(`https://${val}`, val);
+      } else {
+        const base = chrome.runtime?.getURL ? chrome.runtime.getURL("home.html") : "https://example.com/";
+        await addTabToTodo(`${base}#todo-${Date.now().toString(36)}`, val);
+      }
+    });
+
+    els.railTodosHeader.append(head, form);
+  }
+}
+
+function syncRailIndicators() {
+  const todoCount = getSyncedTodoBookmarks().length;
+  els.railTodoDot?.classList.toggle("hidden", todoCount === 0);
+  const hasDevices = (state.syncedDevices || []).length > 0;
+  els.railDevicesDot?.classList.toggle("hidden", !hasDevices);
+
+  document.querySelectorAll(".rail-btn[data-rail-view]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.railView === state.railView);
+  });
+}
+
+function setRailView(view) {
+  state.railView = view || "feed";
+  syncRailIndicators();
+  renderAll();
+  const scrollArea = document.getElementById("scroll-area");
+  if (scrollArea) scrollArea.scrollTop = 0;
+}
+
 function getVisitCountForUrl(url) {
   if (!url) return 0;
   return Number(state.urlVisitCounts?.[normalizeUrlForDedup(url)]) || 0;
@@ -834,6 +1454,8 @@ function renderAll() {
   const prevScrollTop = scrollArea ? scrollArea.scrollTop : 0;
   applySpaceTheme();
   renderSpacesBar();
+  renderRailSpacesStack();
+  renderRailAppsPage();
   renderSpacePins();
   if (els.dashboardBtn) {
     const homeUrl = chrome.runtime.getURL("home.html");
@@ -843,9 +1465,9 @@ function renderAll() {
     els.dashboardBtn.classList.toggle("active-dashboard", dashActive);
   }
   renderFooter();
-  applySectionVisibility();
   renderPinnedDock();
   renderTodoSection();
+  renderRailTodosSubpage();
   renderOpenTabsSection();
   const activeSpaceId = getActiveSpace().id;
   const inSpecificSpace = activeSpaceId !== "all";
@@ -853,7 +1475,10 @@ function renderAll() {
   // Deduplicate bookmarks against already-open tabs in "All" view (and across bookmark sections
   // in every view) EXCEPT tabs opened from a folder — those stay in their folder!
   const excludeUrls = new Set();
-  if (state.activeFilter === "all") {
+  const dedupAgainstOpen = isRailLayout()
+    ? state.railView === "feed"
+    : state.activeFilter === "all";
+  if (dedupAgainstOpen) {
     for (const t of state.openTabs) {
       if (state.folderOpenedTabIds.has(t.id)) continue;
       if (t?.url && isArchivableUrl(t.url)) {
@@ -890,24 +1515,98 @@ function renderAll() {
   els.tabCountBookmarks.textContent = formatCompactCount(autoTabsCount + arcCount);
   els.tabCountBookmarks.title = `${autoTabsCount + arcCount} saved bookmarks`;
   renderDevicesSection();
+  applySectionVisibility();
+  syncRailIndicators();
   if (scrollArea) {
     scrollArea.scrollTop = prevScrollTop;
   }
 }
 
 function applySectionVisibility() {
-  const f = state.activeFilter;
-  els.sectionBookmarks.classList.toggle("hidden", f !== "all" && f !== "bookmarks");
-  els.sectionOpen.classList.toggle("hidden", f !== "all" && f !== "open" && f !== "stale");
-  els.sectionDevices.classList.toggle("hidden", f !== "all" && f !== "devices");
-  els.newTabBtn.classList.toggle("hidden", f === "stale");
+  if (!isRailLayout()) {
+    const f = state.activeFilter;
+    els.railAppsPage?.classList.add("hidden");
+    els.railTodosHeader?.classList.add("hidden");
+    els.railSpacesStack?.classList.add("hidden");
+    els.railTreeDivider?.classList.add("hidden");
+    els.sectionBookmarks.classList.toggle("hidden", f !== "all" && f !== "bookmarks");
+    els.sectionOpen.classList.toggle("hidden", f !== "all" && f !== "open" && f !== "stale");
+    els.sectionDevices.classList.toggle("hidden", f !== "all" && f !== "devices");
+    els.newTabBtn.classList.toggle("hidden", f === "stale");
+    return;
+  }
+
+  const rv = state.railView || "feed";
+  const hasSearch = Boolean(state.searchQuery.trim());
+  const inSpecificSpace = getActiveSpace().id !== "all";
+
+  if (rv === "apps") {
+    els.spacePinsSection?.classList.add("hidden");
+    els.pinnedSection?.classList.add("hidden");
+    els.railTreeDivider?.classList.add("hidden");
+    els.todoSection?.classList.add("hidden");
+    els.sectionOpen.classList.add("hidden");
+    els.sectionBookmarks.classList.add("hidden");
+    els.sectionDevices.classList.add("hidden");
+    els.sectionArc.classList.add("hidden");
+    return;
+  }
+
+  if (rv === "folders") {
+    els.spacePinsSection?.classList.add("hidden");
+    els.pinnedSection?.classList.add("hidden");
+    els.railTreeDivider?.classList.add("hidden");
+    els.todoSection?.classList.add("hidden");
+    els.sectionOpen.classList.add("hidden");
+    els.sectionBookmarks.classList.remove("hidden");
+    els.sectionDevices.classList.add("hidden");
+    return;
+  }
+
+  if (rv === "todos") {
+    els.spacePinsSection?.classList.add("hidden");
+    els.pinnedSection?.classList.add("hidden");
+    els.railTreeDivider?.classList.add("hidden");
+    els.todoSection?.classList.remove("hidden");
+    els.sectionOpen.classList.add("hidden");
+    els.sectionBookmarks.classList.add("hidden");
+    els.sectionDevices.classList.add("hidden");
+    els.sectionArc.classList.add("hidden");
+    return;
+  }
+
+  if (rv === "devices") {
+    els.spacePinsSection?.classList.add("hidden");
+    els.pinnedSection?.classList.add("hidden");
+    els.railTreeDivider?.classList.add("hidden");
+    els.todoSection?.classList.add("hidden");
+    els.sectionOpen.classList.add("hidden");
+    els.sectionBookmarks.classList.add("hidden");
+    els.sectionDevices.classList.remove("hidden");
+    els.sectionArc.classList.add("hidden");
+    return;
+  }
+
+  // Default: rv === "feed"
+  els.spacePinsSection?.classList.toggle("hidden", !inSpecificSpace);
+  const pinnedVisible = !els.pinnedSection.classList.contains("hidden");
+  els.railTreeDivider?.classList.toggle("hidden", !pinnedVisible && !inSpecificSpace);
+  els.todoSection?.classList.remove("hidden");
+  els.sectionOpen.classList.remove("hidden");
+  els.sectionBookmarks.classList.remove("hidden");
+  els.sectionDevices.classList.toggle("hidden", !hasSearch);
+  els.newTabBtn.classList.remove("hidden");
 }
 
 function renderFooter() {
   const days = state.settings.idleDays;
   const closeLabel = state.settings.autoClose ? "auto-close" : "keep open";
   els.footerRuleSummary.textContent = `Idle ≥ ${days}d · ${closeLabel}`;
-  els.bookmarksTitle.textContent = "Saved Folders";
+  const clamped = Math.min(
+    FONT_SIZE_BOUNDS.MAX,
+    Math.max(FONT_SIZE_BOUNDS.MIN, Math.round(Number(state.settings.sidebarFontSize) || FONT_SIZE_BOUNDS.DEFAULT))
+  );
+  els.bookmarksTitle.textContent = getFontTier(clamped) === "normal" ? "Saved Folders" : "Folders";
   els.bookmarksTitle.title = `Synced Chrome Bookmarks folder: ${state.settings.rootFolderName}`;
 
   if (state.lastSweep?.timestamp) {
@@ -1797,7 +2496,9 @@ function renderPinnedDock() {
   const totalCount = dockItems.length;
   const showDock =
     totalCount > 0 &&
-    (state.activeFilter === "all" || state.activeFilter === "open");
+    (isRailLayout()
+      ? state.railView === "feed"
+      : state.activeFilter === "all" || state.activeFilter === "open");
 
   els.pinnedSection.classList.toggle("hidden", !showDock);
   if (!showDock) return;
@@ -2175,7 +2876,9 @@ function startRenameTodoInline(bm, titleEl) {
 
 function renderTodoSection() {
   if (!els.todoSection || !els.todoList) return;
-  const show = state.activeFilter === "all" || state.activeFilter === "open";
+  const show = isRailLayout()
+    ? state.railView === "feed" || state.railView === "todos"
+    : state.activeFilter === "all" || state.activeFilter === "open";
   els.todoSection.classList.toggle("hidden", !show);
   if (!show) return;
 
@@ -2202,7 +2905,8 @@ function renderTodoSection() {
     if (real.url) openByNorm.set(normalizeUrlForDedup(real.url), t);
   }
 
-  const expanded = Boolean(state.todoExpanded) || hasSearch;
+  const fullTodoPage = isRailLayout() && state.railView === "todos";
+  const expanded = Boolean(state.todoExpanded) || hasSearch || fullTodoPage;
   const visible = expanded ? filtered : filtered.slice(0, TODO_VISIBLE_LIMIT);
 
   for (const bm of visible) {
@@ -3269,9 +3973,9 @@ function renderBookmarkTreeSection({
     count.className = "folder-meta";
     count.textContent = String(items.length);
 
-    header.append(dot, name);
+    header.append(createRailFolderIconEl(), dot, name);
     if (items.length > 0 && items.length <= 20) header.append(openAllBtn);
-    header.append(count);
+    header.append(count, createRailChevronEl());
 
     // Allow dropping an open tab OR a bookmark from another folder onto any Saved Folder
     const targetParentId = isRealFolder ? folder.id : rootFolder.id;
@@ -3618,8 +4322,10 @@ function renderOpenTabsSection() {
   if (archivableNow.length > 0) {
     els.unsortedCountPill.textContent = String(archivableNow.length);
     els.unsortedCountPill.classList.remove("hidden");
+    els.railUnsortedDot?.classList.remove("hidden");
   } else {
     els.unsortedCountPill.classList.add("hidden");
+    els.railUnsortedDot?.classList.add("hidden");
   }
 
   // Seed frozen display order timestamps from dwell-verified stored tabTimestamps first
@@ -4251,7 +4957,7 @@ function renderOpenTabsSection() {
     count.className = "folder-meta";
     count.textContent = String(items.length);
 
-    header.append(dot, name, count);
+    header.append(createRailFolderIconEl(), dot, name, count, createRailChevronEl());
 
     // Allow dropping an open tab onto a live Tab Group to add it!
     header.addEventListener("dragover", (e) => {
@@ -4396,7 +5102,7 @@ function renderOpenTabsSection() {
     count.className = "folder-meta";
     count.textContent = String(recentTabs.length);
 
-    header.append(dot, name, count);
+    header.append(createRailFolderIconEl(), dot, name, count, createRailChevronEl());
     header.addEventListener("click", () => {
       const nowCollapsed = group.classList.toggle("collapsed");
       if (nowCollapsed) state.collapsedFolders.add(recentKey);
@@ -4492,7 +5198,7 @@ function renderDevicesSection() {
     count.className = "folder-meta";
     count.textContent = String(matchingTabs.length);
 
-    header.append(dot, name, count);
+    header.append(createRailFolderIconEl(), dot, name, count, createRailChevronEl());
     header.addEventListener("click", () => {
       if (state.collapsedFolders.has(devKey)) {
         state.collapsedFolders.delete(devKey);
@@ -4625,6 +5331,9 @@ function setAiDrawerOpen(open) {
   els.aiDockToggle.classList.toggle("hidden", open);
   els.aiDockBody.classList.toggle("hidden", !open);
   els.aiDockToggle.setAttribute("aria-expanded", String(open));
+  els.railAiBtn?.classList.toggle("active", open);
+  els.railAskAiFab?.classList.toggle("on", open);
+  els.railAskAiFab?.setAttribute("aria-expanded", String(open));
   if (open) {
     els.aiPrompt.focus();
   }
@@ -4829,6 +5538,8 @@ document.addEventListener("keydown", (e) => {
       e.preventDefault();
       selectSpace(visible[idx].id);
     }
+  } else if (e.key === "Escape" && state.helpOpen) {
+    setHelpPopoverOpen(false);
   } else if (e.key === "Escape" && activeContextMenuEl) {
     closeTabContextMenu();
   } else if (e.key === "Escape" && state.selectedTabIds.size > 0) {
@@ -5063,17 +5774,16 @@ els.spaceDashboardBtn?.addEventListener("contextmenu", async (e) => {
   renderSpacePins();
   showBanner(`Updated ${space.displayName} dashboard URL.`);
 });
-els.themeToggleBtn.addEventListener("click", async () => {
+async function cycleThemeMode() {
   const cur = state.settings.themeMode || "auto";
   const next = THEME_MODES[(THEME_MODES.indexOf(cur) + 1) % THEME_MODES.length];
   state.settings.themeMode = next;
   applyAppearance(state.settings);
   await saveSettings({ themeMode: next });
   showBanner(`Theme: ${THEME_META[next]?.label || next}`);
-});
-els.themeToggleBtn.addEventListener("contextmenu", (e) => {
-  e.preventDefault();
-  e.stopPropagation();
+}
+
+function openThemeContextMenu(clientX, clientY) {
   closeTabContextMenu();
   const menu = document.createElement("div");
   menu.className = "arc-context-menu";
@@ -5095,9 +5805,154 @@ els.themeToggleBtn.addEventListener("contextmenu", (e) => {
   }
   document.body.appendChild(menu);
   const rect = menu.getBoundingClientRect();
-  menu.style.left = `${Math.min(Math.max(6, e.clientX), Math.max(6, window.innerWidth - rect.width - 8))}px`;
-  menu.style.top = `${Math.min(Math.max(6, e.clientY), Math.max(6, window.innerHeight - rect.height - 8))}px`;
+  menu.style.left = `${Math.min(Math.max(6, clientX), Math.max(6, window.innerWidth - rect.width - 8))}px`;
+  menu.style.top = `${Math.min(Math.max(6, clientY), Math.max(6, window.innerHeight - rect.height - 8))}px`;
   activeContextMenuEl = menu;
+}
+
+els.themeToggleBtn.addEventListener("click", cycleThemeMode);
+els.themeToggleBtn.addEventListener("contextmenu", (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  openThemeContextMenu(e.clientX, e.clientY);
+});
+els.railThemeBtn?.addEventListener("click", cycleThemeMode);
+els.railThemeBtn?.addEventListener("contextmenu", (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  openThemeContextMenu(e.clientX, e.clientY);
+});
+
+// --- Prism Rail Event Wiring ---
+
+function setHelpPopoverOpen(open) {
+  state.helpOpen = Boolean(open);
+  els.shortcutsPopover?.classList.toggle("hidden", !state.helpOpen);
+  els.railHelpBtn?.classList.toggle("active", state.helpOpen);
+  els.railHelpBtn?.setAttribute("aria-expanded", String(state.helpOpen));
+}
+
+els.layoutToggleBtn?.addEventListener("click", async () => {
+  const next = isRailLayout() ? "classic" : "rail";
+  state.settings.sidebarLayout = next;
+  if (next === "classic") {
+    state.railView = "feed";
+    setHelpPopoverOpen(false);
+  }
+  applyAppearance(state.settings);
+  renderAll();
+  await saveSettings({ sidebarLayout: next });
+  showBanner(next === "rail" ? "Switched to Prism Rail layout." : "Switched to Classic layout.");
+});
+
+els.topbarNewTabBtn?.addEventListener("click", () => chrome.tabs.create({}));
+els.railNewTabBtn?.addEventListener("click", () => chrome.tabs.create({}));
+els.railHomeBtn?.addEventListener("click", () => els.dashboardBtn?.click());
+
+document.querySelectorAll(".rail-btn[data-rail-view]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    setHelpPopoverOpen(false);
+    setRailView(btn.dataset.railView || "feed");
+  });
+});
+
+els.railSpacesBtn?.addEventListener("click", async () => {
+  setHelpPopoverOpen(false);
+  if (state.railView !== "feed") {
+    state.settings.railSpacesExpanded = true;
+    state.railSpacesShowAll = true;
+    setRailView("feed");
+    await saveSettings({ railSpacesExpanded: true });
+    return;
+  }
+  if (state.settings.railSpacesExpanded === false) {
+    state.settings.railSpacesExpanded = true;
+    state.railSpacesShowAll = false;
+  } else if (!state.railSpacesShowAll) {
+    state.railSpacesShowAll = true;
+  } else {
+    state.railSpacesShowAll = false;
+    state.settings.railSpacesExpanded = false;
+  }
+  renderRailSpacesStack();
+  await saveSettings({ railSpacesExpanded: state.settings.railSpacesExpanded });
+});
+
+els.railAiBtn?.addEventListener("click", () => {
+  setHelpPopoverOpen(false);
+  setAiDrawerOpen(!state.aiOpen);
+});
+
+els.railAskAiFab?.addEventListener("click", () => {
+  setHelpPopoverOpen(false);
+  setAiDrawerOpen(!state.aiOpen);
+});
+
+els.railCalBtn?.addEventListener("click", () => {
+  setHelpPopoverOpen(false);
+  toggleCalendarPanel();
+});
+
+els.railOrganizeBtn?.addEventListener("click", () => {
+  setHelpPopoverOpen(false);
+  runOrganizeAction("ORGANIZE_ALL_NOW", els.railOrganizeBtn);
+});
+
+els.railHelpBtn?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  setHelpPopoverOpen(!state.helpOpen);
+});
+els.shortcutsCloseBtn?.addEventListener("click", () => setHelpPopoverOpen(false));
+els.shortcutsPopover?.addEventListener("click", (e) => e.stopPropagation());
+document.addEventListener("click", () => {
+  if (state.helpOpen) setHelpPopoverOpen(false);
+});
+
+els.railSettingsBtn?.addEventListener("click", () => chrome.runtime.openOptionsPage());
+els.railSettingsBtn?.addEventListener("contextmenu", (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  openThemeContextMenu(e.clientX, e.clientY);
+});
+
+els.railPinActiveBtn?.addEventListener("click", async () => {
+  const activeTab = state.openTabs.find((t) => t.active);
+  if (!activeTab) {
+    setRailView("apps");
+    return;
+  }
+  if (activeTab.pinned) {
+    showBanner("Active tab is already pinned.");
+    return;
+  }
+  const real = unwrapTab(activeTab);
+  await chrome.tabs.update(activeTab.id, { pinned: true });
+  if (isArchivableUrl(real.url)) {
+    await chrome.runtime
+      .sendMessage({
+        type: "SYNC_PINNED_FAVORITE",
+        action: "upsert",
+        url: real.url,
+        title: real.title || real.url,
+      })
+      .catch(() => {});
+  }
+  pushUndoAction(
+    `Pin "${(real.title || getDomain(real.url)).slice(0, 22)}"`,
+    async () => {
+      await chrome.tabs.update(activeTab.id, { pinned: false }).catch(() => {});
+    },
+    async () => {
+      await chrome.tabs.update(activeTab.id, { pinned: true }).catch(() => {});
+    }
+  );
+  showBanner("Pinned active tab.");
+  await fetchAllData();
+});
+els.railPinActiveBtn?.addEventListener("contextmenu", (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  setRailView("apps");
 });
 els.dashboardBtn?.addEventListener("click", async () => {
   const homeUrl = chrome.runtime.getURL("home.html");

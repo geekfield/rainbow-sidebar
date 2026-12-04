@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-glow="subtle" data-density="slim">
+<html lang="en" data-glow="subtle" data-density="slim" data-layout="rail" data-font-tier="normal">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -11,7 +11,7 @@
   <div class="prism-top-line" aria-hidden="true"></div>
 
   <div class="app">
-    <!-- Top Arc-style Header + Search + Organize All -->
+    <!-- Top Header + Search + Quick Controls -->
     <header class="topbar">
       <div class="topbar-row">
         <div class="brand">
@@ -19,34 +19,63 @@
           <span class="brand-title">Rainbow Sidebar</span>
         </div>
 
+        <!-- Search Bar (inline in Prism Rail topbar; full-width second row in Classic) -->
+        <div class="search-shell">
+          <svg class="search-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" width="13" height="13" aria-hidden="true">
+            <circle cx="9" cy="9" r="6"></circle>
+            <path d="M13.8 13.8L17.5 17.5" stroke-linecap="round"></path>
+          </svg>
+          <input
+            id="search-input"
+            type="text"
+            placeholder="Search tabs &amp; folders..."
+            autocomplete="off"
+            spellcheck="false"
+            aria-label="Search all tabs and bookmarks"
+          />
+          <kbd class="search-kbd kbd-hint" id="search-kbd">/</kbd>
+          <button id="search-clear-btn" class="search-clear hidden" type="button" title="Clear search (Esc)" aria-label="Clear search">&times;</button>
+        </div>
+
         <div class="topbar-actions">
           <button id="dedup-btn" class="chip-btn hidden" type="button" title="Close duplicate open tabs">
             <span id="dedup-label">0 dups</span>
           </button>
-          <button id="organize-all-btn" class="icon-btn organize-morph-btn" type="button" title="Organize open tabs (>1h old) into folders (tabs stay open)" aria-label="Organize All Tabs">
+          <button id="organize-all-btn" class="icon-btn organize-morph-btn classic-only-btn" type="button" title="Organize open tabs (&gt;1h old) into folders (tabs stay open)" aria-label="Organize All Tabs">
             <span class="morph-icon morph-icon-organize" aria-hidden="true"></span>
             <span id="unsorted-count-pill" class="hidden">0</span>
           </button>
           <button id="organize-stale-btn" class="hidden" type="button" aria-hidden="true">
             <span id="stale-count-pill">0</span>
           </button>
-          <button id="calendar-toggle-btn" class="cal-toggle-btn" type="button" title="Toggle Google Calendar (±12h events)" aria-expanded="false">
+          <button id="calendar-toggle-btn" class="cal-toggle-btn classic-only-btn" type="button" title="Toggle Google Calendar (±12h events)" aria-expanded="false">
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" width="13" height="13" aria-hidden="true">
               <rect x="3" y="4.5" width="14" height="12.5" rx="2.2"></rect>
               <path d="M6.5 2.5v3M13.5 2.5v3M3 8.5h14" stroke-linecap="round"></path>
             </svg>
             <span id="cal-btn-count" class="cal-btn-count hidden">0</span>
           </button>
-          <button id="theme-toggle-btn" class="icon-btn" type="button" title="Theme: Auto (click or press T to cycle · right-click to pick)" aria-label="Switch theme">
+          <button id="theme-toggle-btn" class="icon-btn classic-only-btn" type="button" title="Theme: Auto (click or press T to cycle · right-click to pick)" aria-label="Switch theme">
             <span id="theme-icon" aria-hidden="true">◐</span>
           </button>
-          <button id="refresh-btn" class="icon-btn" type="button" title="Refresh tabs & synced devices" aria-label="Refresh">
+          <button id="refresh-btn" class="icon-btn classic-only-btn" type="button" title="Refresh tabs &amp; synced devices" aria-label="Refresh">
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" width="14" height="14" aria-hidden="true">
               <path d="M16.5 10a6.5 6.5 0 1 1-1.6-4.3" stroke-linecap="round"></path>
               <path d="M16.5 3.8v2.7h-2.7" stroke-linecap="round" stroke-linejoin="round"></path>
             </svg>
           </button>
-          <button id="settings-btn" class="icon-btn" type="button" title="Settings" aria-label="Open Settings">
+          <button id="topbar-new-tab-btn" class="icon-btn rail-only-btn" type="button" title="New Tab" aria-label="Open New Tab">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" width="15" height="15" aria-hidden="true">
+              <path d="M10 4v12M4 10h12" stroke-linecap="round"></path>
+            </svg>
+          </button>
+          <button id="layout-toggle-btn" class="icon-btn layout-toggle-btn" type="button" title="Switch between Prism Rail &amp; Classic sidebar layout" aria-label="Toggle Prism Rail or Classic layout">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" width="15" height="15" aria-hidden="true">
+              <rect x="2.5" y="3.5" width="15" height="13" rx="2.6"></rect>
+              <path d="M7.5 3.8v12.4" stroke-linecap="round"></path>
+            </svg>
+          </button>
+          <button id="settings-btn" class="icon-btn classic-only-btn" type="button" title="Settings" aria-label="Open Settings">
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" width="14" height="14" aria-hidden="true">
               <circle cx="10" cy="10" r="2.8"></circle>
               <path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4" stroke-linecap="round"></path>
@@ -55,7 +84,7 @@
         </div>
       </div>
 
-      <!-- Slim Google Calendar ±12h Strip (pinned at top right above Search) -->
+      <!-- Slim Google Calendar ±12h Strip -->
       <section class="cal-strip hidden" id="calendar-strip" aria-label="Google Calendar events">
         <div class="cal-strip-head">
           <button id="cal-prev-btn" class="cal-nav-btn" type="button" title="Previous day" aria-label="Previous day">‹</button>
@@ -71,217 +100,390 @@
         </div>
       </section>
 
-      <!-- Arc Search Bar -->
-      <div class="search-shell">
-        <svg class="search-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" width="13" height="13" aria-hidden="true">
-          <circle cx="9" cy="9" r="6"></circle>
-          <path d="M13.8 13.8L17.5 17.5" stroke-linecap="round"></path>
-        </svg>
-        <input
-          id="search-input"
-          type="text"
-          placeholder="Search tabs, saved folders, devices..."
-          autocomplete="off"
-          spellcheck="false"
-          aria-label="Search all tabs and bookmarks"
-        />
-        <kbd class="search-kbd" id="search-kbd">/</kbd>
-        <button id="search-clear-btn" class="search-clear hidden" type="button" title="Clear search (Esc)" aria-label="Clear search">&times;</button>
-      </div>
-
       <div id="status-banner" class="status-banner hidden" role="status" aria-live="polite">
         <span id="status-text" class="status-text"></span>
         <button id="undo-btn" class="undo-btn hidden" type="button">Undo</button>
       </div>
     </header>
 
-    <!-- View Filter Pills -->
-    <nav class="filter-bar" aria-label="Filter view">
-      <button class="filter-pill active" type="button" data-filter="all"><span>All</span></button>
-      <button class="filter-pill" type="button" data-filter="open">
-        <span>Open</span><span class="pill-num" id="tab-count-open">0</span>
-      </button>
-      <button class="filter-pill" type="button" data-filter="bookmarks">
-        <span>Saved</span><span class="pill-num" id="tab-count-bookmarks">0</span>
-      </button>
-      <button class="filter-pill hidden" type="button" data-filter="stale" aria-hidden="true">
-        <span>Stale</span><span class="pill-num warn" id="tab-count-stale">0</span>
-      </button>
-      <button class="filter-pill" type="button" data-filter="devices">
-        <span>Devices</span><span class="pill-num" id="tab-count-devices">0</span>
-      </button>
-    </nav>
-
-    <!-- Main Scrollable Arc Feed (minmax(0,1fr) + block flow = rock-solid smooth scrolling) -->
-    <main class="scroll-area" id="scroll-area">
-      <!-- Glowing Rainbow Tab-Sized Command Dashboard Launcher -->
-      <button id="dashboard-btn" class="dashboard-tab-btn" type="button" title="Open Command Dashboard">
-        <span class="morph-icon morph-icon-dashboard dashboard-tab-icon" aria-hidden="true"></span>
-        <span class="dashboard-tab-label">Command Dashboard</span>
-        <span class="dashboard-tab-badge" aria-hidden="true">↗</span>
-      </button>
-
-      <!-- Active Space Pinned Shortcuts -->
-      <section class="arc-section hidden" id="space-pins-section">
-        <div class="arc-section-head">
-          <span class="space-badge-dot" id="space-pins-dot" aria-hidden="true"></span>
-          <span class="arc-section-label" id="space-pins-label">Space Pins</span>
-          <span class="arc-line" aria-hidden="true"></span>
-          <button id="space-dashboard-btn" class="space-dash-btn hidden" type="button" title="Open Space dashboard (Right-click to set URL)">
-            <span aria-hidden="true">⊞</span>
-            <span id="space-dashboard-label">Dashboard</span>
-            <span aria-hidden="true">↗</span>
-          </button>
-          <button id="pin-active-to-space-btn" class="inline-action" type="button" title="Pin current open tab to this Space">+ Pin Tab</button>
-        </div>
-        <div class="space-pins-grid" id="space-pins-grid"></div>
-      </section>
-
-      <!-- Arc Pinned Favorites Dock (Draggable & Rearrangeable!) -->
-      <section class="arc-section hidden" id="pinned-section">
-        <div class="arc-section-head">
-          <span class="arc-section-label">Pinned</span>
-          <span class="arc-hint">drag to arrange</span>
-          <span class="arc-line" aria-hidden="true"></span>
-          <span class="arc-count" id="pinned-count">0</span>
-        </div>
-        <div class="pinned-grid" id="pinned-grid"></div>
-      </section>
-
-      <!-- Pinned To-Do List (Thin Tab View, Max 4 + View More, Drag & Drop) -->
-      <section class="arc-section todo-section" id="todo-section">
-        <div class="arc-section-head">
-          <span class="todo-dot" aria-hidden="true"></span>
-          <span class="arc-section-label">To-Do</span>
-          <span class="arc-line" aria-hidden="true"></span>
-          <button id="todo-add-active-btn" class="inline-action" type="button" title="Add current active tab to To-Do">+ Active</button>
-          <span class="arc-count" id="todo-count">0</span>
-        </div>
-        <div class="todo-list" id="todo-list"></div>
-      </section>
-
-      <!-- Open Tabs on This Device (Arc "Today" space — front & center) -->
-      <section class="arc-section" id="section-open" data-section="open">
-        <div class="arc-section-head">
-          <button class="arc-collapse-btn" type="button" aria-expanded="true">
-            <span class="chevron" aria-hidden="true">▾</span>
-            <span class="arc-section-label">Today — Open Tabs</span>
-          </button>
-          <span class="arc-line" aria-hidden="true"></span>
-          <button id="sort-tabs-btn" class="inline-action" type="button" title="Cycle sort: Newest → Oldest → Tab Order">Newest</button>
-          <span class="arc-count" id="open-tabs-count">0</span>
-        </div>
-
-        <button id="new-tab-btn" class="new-tab-row" type="button">
-          <span class="plus-glyph" aria-hidden="true">+</span>
-          <span>New Tab</span>
+    <!-- Workspace Split Shell: Left Mini-Rail (42px in Rail mode) + Right Main Column -->
+    <div class="workspace-shell">
+      <aside class="mini-rail" id="mini-rail" aria-label="Sidebar navigation rail">
+        <!-- Top Glowing Rainbow Dashboard Orb -->
+        <button id="rail-home-btn" class="rail-orb-btn" type="button" title="Open New Tab Command Dashboard" aria-label="Open Command Dashboard">
+          <svg class="rail-chrome-orb" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <defs>
+              <linearGradient id="orbRed" x1="0%" y1="0%" x2="100%" y2="40%">
+                <stop offset="0%" stop-color="#ff5f6d" />
+                <stop offset="100%" stop-color="#ea4335" />
+              </linearGradient>
+              <linearGradient id="orbYellow" x1="0%" y1="0%" x2="80%" y2="100%">
+                <stop offset="0%" stop-color="#fde047" />
+                <stop offset="100%" stop-color="#fbbc05" />
+              </linearGradient>
+              <linearGradient id="orbGreen" x1="0%" y1="100%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#22c55e" />
+                <stop offset="100%" stop-color="#34d399" />
+              </linearGradient>
+            </defs>
+            <circle cx="12" cy="12" r="10" fill="url(#orbGreen)" />
+            <path d="M12 2a10 10 0 0 1 8.66 5H12a5 5 0 0 0-4.33 2.5L3.34 7A10 10 0 0 1 12 2Z" fill="url(#orbRed)" />
+            <path d="M20.66 7A10 10 0 0 1 12 22l4.33-7.5A5 5 0 0 0 12 7h8.66Z" fill="url(#orbYellow)" />
+            <circle cx="12" cy="12" r="4.6" fill="#eef4ff" />
+            <circle cx="12" cy="12" r="3.5" fill="#3b82f6" />
+          </svg>
         </button>
 
-        <div class="arc-section-body" id="open-tabs-list"></div>
-      </section>
-
-      <!-- Saved Bookmark Folders -->
-      <section class="arc-section" id="section-bookmarks" data-section="bookmarks">
-        <div class="arc-section-head">
-          <button class="arc-collapse-btn" type="button" aria-expanded="true">
-            <span class="chevron" aria-hidden="true">▾</span>
-            <span class="arc-section-label" id="bookmarks-section-title">Saved Folders</span>
+        <div class="rail-stack" role="toolbar" aria-orientation="vertical" aria-label="Sidebar views">
+          <!-- 1. Workspace Feed -->
+          <button class="rail-btn active" type="button" data-rail-view="feed" title="Workspace Feed — Spaces, Pinned, Open Tabs &amp; Folders" aria-label="Workspace Feed">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" width="17" height="17" aria-hidden="true">
+              <rect x="2.8" y="3.2" width="14.4" height="13.6" rx="2.6"></rect>
+              <path d="M2.8 7.2h14.4" stroke-linecap="round"></path>
+            </svg>
           </button>
-          <span class="arc-line" aria-hidden="true"></span>
-          <button id="reorg-bookmarks-btn" class="inline-action" type="button" title="Deduplicate and re-sort every bookmark & folder across Chrome">Reorg</button>
-          <button id="new-folder-btn" class="inline-action" type="button" title="Create a new folder in Saved Folders">+ Folder</button>
-          <span class="arc-count" id="bookmarks-count">0</span>
-        </div>
-        <div class="arc-section-body" id="bookmarks-list"></div>
-      </section>
 
-      <!-- Other Synced Devices -->
-      <section class="arc-section" id="section-devices" data-section="devices">
-        <div class="arc-section-head">
-          <button class="arc-collapse-btn" type="button" aria-expanded="true">
-            <span class="chevron" aria-hidden="true">▾</span>
-            <span class="arc-section-label">Other Devices</span>
+          <!-- 2. Apps Launchpad -->
+          <button class="rail-btn" type="button" data-rail-view="apps" title="Apps Launchpad — 1-click studio &amp; workspace apps" aria-label="Apps Launchpad">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" width="17" height="17" aria-hidden="true">
+              <rect x="3" y="3" width="5.6" height="5.6" rx="1.6"></rect>
+              <rect x="11.4" y="3" width="5.6" height="5.6" rx="1.6"></rect>
+              <rect x="3" y="11.4" width="5.6" height="5.6" rx="1.6"></rect>
+              <rect x="11.4" y="11.4" width="5.6" height="5.6" rx="1.6"></rect>
+            </svg>
           </button>
-          <span class="arc-line" aria-hidden="true"></span>
-          <span class="arc-count" id="devices-count">0</span>
-        </div>
-        <div class="arc-section-body" id="devices-list"></div>
-      </section>
 
-      <!-- Imported Arc Organized Archive (tucked collapsed at very bottom) -->
-      <section class="arc-section collapsed hidden" id="section-arc" data-section="arc">
-        <div class="arc-section-head">
-          <button class="arc-collapse-btn" type="button" aria-expanded="false">
-            <span class="chevron" aria-hidden="true">▾</span>
-            <span class="arc-section-label">Arc Organized</span>
+          <!-- 3. Saved Folders -->
+          <button class="rail-btn" type="button" data-rail-view="folders" title="Saved Folders — Synced bookmark folders" aria-label="Saved Folders">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" width="17" height="17" aria-hidden="true">
+              <path d="M2.8 5.6A1.8 1.8 0 0 1 4.6 3.8h3.3l1.7 1.9h5.8a1.8 1.8 0 0 1 1.8 1.8v7.1a1.8 1.8 0 0 1-1.8 1.8H4.6a1.8 1.8 0 0 1-1.8-1.8V5.6Z" stroke-linejoin="round"></path>
+            </svg>
           </button>
-          <span class="arc-line" aria-hidden="true"></span>
-          <button id="new-arc-folder-btn" class="inline-action" type="button" title="Create a new folder in Arc Organized">+ Folder</button>
-          <span class="arc-count" id="arc-count">0</span>
+
+          <!-- 4. To-Do List -->
+          <button class="rail-btn" type="button" data-rail-view="todos" title="To-Do — Synced quick tasks &amp; saved tabs" aria-label="To-Do">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" width="17" height="17" aria-hidden="true">
+              <circle cx="4.2" cy="5.5" r="1" fill="currentColor" stroke="none"></circle>
+              <circle cx="4.2" cy="10" r="1" fill="currentColor" stroke="none"></circle>
+              <circle cx="4.2" cy="14.5" r="1" fill="currentColor" stroke="none"></circle>
+              <path d="M7.5 5.5h9.2M7.5 10h9.2M7.5 14.5h9.2" stroke-linecap="round"></path>
+            </svg>
+            <span id="rail-todo-dot" class="rail-dot amber hidden" aria-hidden="true"></span>
+          </button>
+
+          <!-- 5. Spaces Switcher -->
+          <button id="rail-spaces-btn" class="rail-btn" type="button" title="Spaces Switcher (Option+1..9)" aria-label="Toggle Spaces Switcher">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" width="17" height="17" aria-hidden="true">
+              <rect x="2.6" y="4.8" width="14.8" height="11.4" rx="2.2"></rect>
+              <path d="M8 4.8V3.6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1.2" stroke-linecap="round"></path>
+              <circle cx="7.2" cy="10.2" r="1.6"></circle>
+              <path d="M5.1 13.6c.5-1.1 1.3-1.6 2.1-1.6s1.6.5 2.1 1.6M11.6 9.5h3.2M11.6 12.2h2.4" stroke-linecap="round"></path>
+            </svg>
+          </button>
+
+          <!-- 6. Ask AI Drawer -->
+          <button id="rail-ai-btn" class="rail-btn" type="button" title="Ask Gemini AI (⌘J)" aria-label="Toggle Ask Gemini AI">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" width="17" height="17" aria-hidden="true">
+              <path d="M3.2 4.8A1.8 1.8 0 0 1 5 3h10a1.8 1.8 0 0 1 1.8 1.8v7.4A1.8 1.8 0 0 1 15 14H8.2l-3.6 2.8V14H5a1.8 1.8 0 0 1-1.8-1.8V4.8Z" stroke-linejoin="round"></path>
+              <path d="M6.8 7.6h6.4M6.8 10.4h4.2" stroke-linecap="round"></path>
+            </svg>
+          </button>
+
+          <!-- 7. Calendar ±12h Agenda -->
+          <button id="rail-cal-btn" class="rail-btn" type="button" title="Toggle Google Calendar (±12h Agenda)" aria-label="Toggle Calendar Agenda">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" width="17" height="17" aria-hidden="true">
+              <rect x="3" y="4.2" width="14" height="12.6" rx="2.2"></rect>
+              <path d="M6.5 2.4v3M13.5 2.4v3M3 8.2h14" stroke-linecap="round"></path>
+            </svg>
+            <span id="rail-cal-dot" class="rail-dot emerald hidden" aria-hidden="true"></span>
+          </button>
+
+          <!-- 8. Synced Devices -->
+          <button class="rail-btn" type="button" data-rail-view="devices" title="Devices — Synced tabs from your other devices" aria-label="Synced Devices">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" width="17" height="17" aria-hidden="true">
+              <rect x="2.5" y="3.6" width="12.5" height="9" rx="1.6"></rect>
+              <path d="M6.5 15.6h4.5M8.8 12.6v3" stroke-linecap="round"></path>
+              <rect x="13.2" y="8.4" width="4.5" height="7.6" rx="1.1" fill="var(--bg-canvas)"></rect>
+              <rect x="13.2" y="8.4" width="4.5" height="7.6" rx="1.1"></rect>
+            </svg>
+            <span id="rail-devices-dot" class="rail-dot violet hidden" aria-hidden="true"></span>
+          </button>
+
+          <span class="rail-divider" aria-hidden="true"></span>
+
+          <!-- 9. + New Tab -->
+          <button id="rail-new-tab-btn" class="rail-btn" type="button" title="Open New Tab" aria-label="Open New Tab">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" width="17" height="17" aria-hidden="true">
+              <path d="M10 4.2v11.6M4.2 10h11.6" stroke-linecap="round"></path>
+            </svg>
+          </button>
         </div>
-        <div class="arc-section-body" id="arc-list"></div>
-      </section>
-    </main>
 
-    <!-- Collapsible Ask Gemini Drawer -->
-    <section class="ai-dock" id="ai-dock" aria-label="Ask Gemini">
-      <button id="ai-dock-toggle" class="ai-dock-trigger" type="button" aria-expanded="false">
-        <span class="ai-spark" aria-hidden="true">✦</span>
-        <span class="ai-trigger-text">Ask Gemini about this page...</span>
-        <kbd class="ai-kbd">⌘J</kbd>
-      </button>
+        <div class="rail-bottom">
+          <!-- Auto-Organize Tabs -->
+          <button id="rail-organize-btn" class="rail-btn" type="button" title="Auto-Organize Open Tabs into Folders (tabs stay open)" aria-label="Auto-Organize Tabs">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" width="17" height="17" aria-hidden="true">
+              <path d="M10 2.5l1.7 4.5 4.5 1.7-4.5 1.7-1.7 4.5-1.7-4.5-4.5-1.7 4.5-1.7L10 2.5Z" stroke-linejoin="round"></path>
+              <path d="M15.6 13.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8Z" stroke-linejoin="round"></path>
+            </svg>
+            <span id="rail-unsorted-dot" class="rail-dot cyan hidden" aria-hidden="true"></span>
+          </button>
 
-      <div id="ai-dock-body" class="ai-dock-body hidden">
-        <div class="ai-mode-bar">
-          <div class="ai-modes">
-            <button type="button" class="ai-mode-btn active" data-mode="gemini">✦ Gemini</button>
+          <!-- Keyboard Shortcuts & Quick Help -->
+          <button id="rail-help-btn" class="rail-btn" type="button" title="Keyboard Shortcuts &amp; Quick Help" aria-label="Keyboard Shortcuts and Quick Help" aria-expanded="false">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" width="17" height="17" aria-hidden="true">
+              <circle cx="10" cy="10" r="7.2"></circle>
+              <path d="M7.9 7.8a2.2 2.2 0 1 1 3.2 1.95c-.75.4-1.1.85-1.1 1.65" stroke-linecap="round"></path>
+              <circle cx="10" cy="13.9" r="0.85" fill="currentColor" stroke="none"></circle>
+            </svg>
+            <span class="rail-dot blue" aria-hidden="true"></span>
+          </button>
+
+          <!-- Settings -->
+          <button id="rail-settings-btn" class="rail-btn" type="button" title="Settings (Right-click to switch Theme)" aria-label="Open Settings">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" width="17" height="17" aria-hidden="true">
+              <circle cx="10" cy="10" r="2.6"></circle>
+              <path d="M10 2.6v1.9M10 15.5v1.9M2.6 10h1.9M15.5 10h1.9M4.8 4.8l1.35 1.35M13.85 13.85l1.35 1.35M15.2 4.8l-1.35 1.35M6.15 13.85L4.8 15.2" stroke-linecap="round"></path>
+            </svg>
+          </button>
+        </div>
+      </aside>
+
+      <div class="main-column">
+        <!-- View Filter Pills (Classic mode) -->
+        <nav class="filter-bar" aria-label="Filter view">
+          <button class="filter-pill active" type="button" data-filter="all"><span>All</span></button>
+          <button class="filter-pill" type="button" data-filter="open">
+            <span>Open</span><span class="pill-num" id="tab-count-open">0</span>
+          </button>
+          <button class="filter-pill" type="button" data-filter="bookmarks">
+            <span>Saved</span><span class="pill-num" id="tab-count-bookmarks">0</span>
+          </button>
+          <button class="filter-pill hidden" type="button" data-filter="stale" aria-hidden="true">
+            <span>Stale</span><span class="pill-num warn" id="tab-count-stale">0</span>
+          </button>
+          <button class="filter-pill" type="button" data-filter="devices">
+            <span>Devices</span><span class="pill-num" id="tab-count-devices">0</span>
+          </button>
+        </nav>
+
+        <!-- Main Scrollable Feed -->
+        <main class="scroll-area" id="scroll-area">
+          <!-- Glowing Rainbow Tab-Sized Command Dashboard Launcher (Classic mode) -->
+          <button id="dashboard-btn" class="dashboard-tab-btn" type="button" title="Open Command Dashboard">
+            <span class="morph-icon morph-icon-dashboard dashboard-tab-icon" aria-hidden="true"></span>
+            <span class="dashboard-tab-label">Command Dashboard</span>
+            <span class="dashboard-tab-badge" aria-hidden="true">↗</span>
+          </button>
+
+          <!-- Prism Rail Stacked Space Pill Cards -->
+          <section class="rail-spaces-stack" id="rail-spaces-stack" aria-label="Workspaces"></section>
+
+          <!-- Dedicated Apps Launchpad Sub-Page (railView = "apps") -->
+          <section class="rail-subpage hidden" id="rail-apps-page" aria-label="Apps Launchpad"></section>
+
+          <!-- Dedicated To-Do Quick Add Header (railView = "todos") -->
+          <section class="rail-subpage hidden" id="rail-todos-header" aria-label="Quick add To-Do"></section>
+
+          <!-- Active Space Pinned Shortcuts -->
+          <section class="arc-section hidden" id="space-pins-section">
+            <div class="arc-section-head">
+              <span class="space-badge-dot" id="space-pins-dot" aria-hidden="true"></span>
+              <span class="arc-section-label" id="space-pins-label">Space Pins</span>
+              <span class="arc-line" aria-hidden="true"></span>
+              <button id="space-dashboard-btn" class="space-dash-btn hidden" type="button" title="Open Space dashboard (Right-click to set URL)">
+                <span aria-hidden="true">⊞</span>
+                <span id="space-dashboard-label">Dashboard</span>
+                <span aria-hidden="true">↗</span>
+              </button>
+              <button id="pin-active-to-space-btn" class="inline-action" type="button" title="Pin current open tab to this Space">+ Pin</button>
+            </div>
+            <div class="space-pins-grid" id="space-pins-grid"></div>
+          </section>
+
+          <!-- Pinned Favorites / Pinned Apps Squircle Dock -->
+          <section class="arc-section hidden" id="pinned-section">
+            <div class="arc-section-head pinned-section-head">
+              <span class="arc-section-label pinned-classic-label">Pinned</span>
+              <span class="rail-pinned-title">Pinned</span>
+              <span class="arc-hint pinned-classic-hint">drag to arrange</span>
+              <span class="arc-line pinned-classic-line" aria-hidden="true"></span>
+              <span class="arc-count pinned-classic-count" id="pinned-count">0</span>
+              <button id="rail-pin-active-btn" class="rail-pin-icon-btn" type="button" title="Pin active tab (Right-click to open Apps Launchpad)" aria-label="Pin active tab">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" width="14" height="14" aria-hidden="true">
+                  <path d="M6.5 3.5h7M7.5 3.5v4.2L5.2 10.5h9.6l-2.3-2.8V3.5M10 10.5v6" stroke-linecap="round" stroke-linejoin="round"></path>
+                </svg>
+              </button>
+            </div>
+            <div class="pinned-grid" id="pinned-grid"></div>
+          </section>
+
+          <div class="rail-tree-divider" id="rail-tree-divider" aria-hidden="true"></div>
+
+          <!-- Pinned To-Do List -->
+          <section class="arc-section todo-section" id="todo-section">
+            <div class="arc-section-head">
+              <span class="todo-dot" aria-hidden="true"></span>
+              <span class="arc-section-label">To-Do</span>
+              <span class="arc-line" aria-hidden="true"></span>
+              <button id="todo-add-active-btn" class="inline-action" type="button" title="Add current active tab to To-Do">+ Active</button>
+              <span class="arc-count" id="todo-count">0</span>
+            </div>
+            <div class="todo-list" id="todo-list"></div>
+          </section>
+
+          <!-- Open Tabs on This Device -->
+          <section class="arc-section" id="section-open" data-section="open">
+            <div class="arc-section-head">
+              <button class="arc-collapse-btn" type="button" aria-expanded="true">
+                <span class="chevron" aria-hidden="true">▾</span>
+                <span class="arc-section-label">Open Tabs</span>
+              </button>
+              <span class="arc-line" aria-hidden="true"></span>
+              <button id="sort-tabs-btn" class="inline-action" type="button" title="Cycle sort: Newest → Oldest → Tab Order">Newest</button>
+              <span class="arc-count" id="open-tabs-count">0</span>
+            </div>
+
+            <button id="new-tab-btn" class="new-tab-row" type="button">
+              <span class="plus-glyph" aria-hidden="true">+</span>
+              <span>New Tab</span>
+            </button>
+
+            <div class="arc-section-body" id="open-tabs-list"></div>
+          </section>
+
+          <!-- Saved Bookmark Folders -->
+          <section class="arc-section" id="section-bookmarks" data-section="bookmarks">
+            <div class="arc-section-head">
+              <button class="arc-collapse-btn" type="button" aria-expanded="true">
+                <span class="chevron" aria-hidden="true">▾</span>
+                <span class="arc-section-label" id="bookmarks-section-title">Saved Folders</span>
+              </button>
+              <span class="arc-line" aria-hidden="true"></span>
+              <button id="reorg-bookmarks-btn" class="inline-action" type="button" title="Deduplicate and re-sort every bookmark &amp; folder across Chrome">Reorg</button>
+              <button id="new-folder-btn" class="inline-action" type="button" title="Create a new folder in Saved Folders">+ Folder</button>
+              <span class="arc-count" id="bookmarks-count">0</span>
+            </div>
+            <div class="arc-section-body" id="bookmarks-list"></div>
+          </section>
+
+          <!-- Synced Devices -->
+          <section class="arc-section" id="section-devices" data-section="devices">
+            <div class="arc-section-head">
+              <button class="arc-collapse-btn" type="button" aria-expanded="true">
+                <span class="chevron" aria-hidden="true">▾</span>
+                <span class="arc-section-label">Devices</span>
+              </button>
+              <span class="arc-line" aria-hidden="true"></span>
+              <span class="arc-count" id="devices-count">0</span>
+            </div>
+            <div class="arc-section-body" id="devices-list"></div>
+          </section>
+
+          <!-- Imported Arc Organized Archive -->
+          <section class="arc-section collapsed hidden" id="section-arc" data-section="arc">
+            <div class="arc-section-head">
+              <button class="arc-collapse-btn" type="button" aria-expanded="false">
+                <span class="chevron" aria-hidden="true">▾</span>
+                <span class="arc-section-label">Arc Organized</span>
+              </button>
+              <span class="arc-line" aria-hidden="true"></span>
+              <button id="new-arc-folder-btn" class="inline-action" type="button" title="Create a new folder in Arc Organized">+ Folder</button>
+              <span class="arc-count" id="arc-count">0</span>
+            </div>
+            <div class="arc-section-body" id="arc-list"></div>
+          </section>
+        </main>
+
+        <!-- Collapsible Ask Gemini Drawer -->
+        <section class="ai-dock" id="ai-dock" aria-label="Ask Gemini">
+          <button id="ai-dock-toggle" class="ai-dock-trigger" type="button" aria-expanded="false">
+            <span class="ai-spark" aria-hidden="true">✦</span>
+            <span class="ai-trigger-text">Ask Gemini about this page...</span>
+            <kbd class="ai-kbd kbd-hint">⌘J</kbd>
+          </button>
+
+          <div id="ai-dock-body" class="ai-dock-body hidden">
+            <div class="ai-mode-bar">
+              <div class="ai-modes">
+                <button type="button" class="ai-mode-btn active" data-mode="gemini">✦ Gemini</button>
+              </div>
+              <label class="ctx-toggle" title="Attach active Chrome tab title &amp; URL">
+                <input type="checkbox" id="ai-include-tab" checked />
+                <span>+ Tab</span>
+              </label>
+              <button type="button" id="ai-dock-close" class="ai-close-btn" title="Collapse">▾</button>
+            </div>
+
+            <div id="gemini-subbar" class="ai-subbar">
+              <span class="ai-subbar-hint" id="gemini-model-hint">Gemini · add free API key in Settings</span>
+              <button type="button" id="open-gemini-tab-btn" class="inline-action" title="Open Gemini in Chrome">↗ Gemini Web</button>
+            </div>
+
+            <div id="ai-response-box" class="ai-response hidden">
+              <div id="ai-response-text" class="ai-response-text"></div>
+              <div class="ai-response-actions">
+                <button type="button" id="ai-copy-btn" class="row-btn">Copy</button>
+                <button type="button" id="ai-open-web-btn" class="row-btn hidden">Open Gemini Web</button>
+                <button type="button" id="ai-clear-resp-btn" class="row-btn">Clear</button>
+              </div>
+            </div>
+
+            <form id="ai-form" class="ai-form">
+              <textarea
+                id="ai-prompt"
+                rows="2"
+                placeholder="Ask Gemini anything about this page..."
+              ></textarea>
+              <button type="submit" id="ai-send-btn" class="ai-send-btn" title="Send (Enter)">
+                <span id="ai-send-label">Send</span>
+              </button>
+            </form>
           </div>
-          <label class="ctx-toggle" title="Attach active Chrome tab title & URL">
-            <input type="checkbox" id="ai-include-tab" checked />
-            <span>+ Tab</span>
-          </label>
-          <button type="button" id="ai-dock-close" class="ai-close-btn" title="Collapse">▾</button>
-        </div>
+        </section>
 
-        <div id="gemini-subbar" class="ai-subbar">
-          <span class="ai-subbar-hint" id="gemini-model-hint">Gemini · add free API key in Settings</span>
-          <button type="button" id="open-gemini-tab-btn" class="inline-action" title="Open Gemini in Chrome">↗ Gemini Web</button>
-        </div>
-
-        <div id="ai-response-box" class="ai-response hidden">
-          <div id="ai-response-text" class="ai-response-text"></div>
-          <div class="ai-response-actions">
-            <button type="button" id="ai-copy-btn" class="row-btn">Copy</button>
-            <button type="button" id="ai-open-web-btn" class="row-btn hidden">Open Gemini Web</button>
-            <button type="button" id="ai-clear-resp-btn" class="row-btn">Clear</button>
-          </div>
-        </div>
-
-        <form id="ai-form" class="ai-form">
-          <textarea
-            id="ai-prompt"
-            rows="2"
-            placeholder="Ask Gemini anything about this page..."
-          ></textarea>
-          <button type="submit" id="ai-send-btn" class="ai-send-btn" title="Send (Enter)">
-            <span id="ai-send-label">Send</span>
-          </button>
-        </form>
+        <!-- Spaces Switcher Bar (Classic mode) -->
+        <nav class="spaces-bar" id="spaces-bar" aria-label="Workspaces"></nav>
       </div>
-    </section>
+    </div>
 
-    <!-- Spaces Switcher Bar -->
-    <nav class="spaces-bar" id="spaces-bar" aria-label="Workspaces"></nav>
-
-    <!-- Bottom Utility Dock -->
+    <!-- Bottom Utility Dock (with flush S-curve Ask AI button in Prism Rail mode) -->
     <footer class="bottom-dock">
-      <div class="dock-meta">
-        <span id="footer-rule-summary">Idle ≥ 3d</span>
-        <span class="dot-sep" aria-hidden="true">·</span>
-        <span id="footer-last-sweep">30m sweep</span>
+      <div class="dock-left">
+        <button
+          id="rail-ask-ai-fab"
+          class="hx-ask-ai-fab"
+          type="button"
+          title="Ask AI — Gemini Assistant (⌘J)"
+          aria-expanded="false"
+        >
+          <svg class="hx-ai-spark" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M8 1.5l1.6 4.2 4.4.3-3.4 2.8 1.1 4.3L8 10.7l-3.7 2.4 1.1-4.3L2 6l4.4-.3z" fill="currentColor"></path>
+          </svg>
+          <span class="hx-ask-label">Ask AI</span>
+          <svg class="hx-scurve-rim" viewBox="0 0 148 32" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0,0.5 L90,0.5 C116,0.5 122,31.5 148,31.5" fill="none" stroke="rgba(255,255,255,0.34)" stroke-width="1" vector-effect="non-scaling-stroke"></path>
+          </svg>
+        </button>
+
+        <div class="dock-meta">
+          <span id="footer-rule-summary">Idle ≥ 3d</span>
+          <span class="dot-sep" aria-hidden="true">·</span>
+          <span id="footer-last-sweep">30m sweep</span>
+        </div>
       </div>
 
       <div class="dock-right">
+        <button
+          id="rail-theme-btn"
+          class="step-pill-btn rail-only-btn"
+          type="button"
+          title="Switch Theme (Right-click to choose theme)"
+          aria-label="Switch theme"
+        >
+          <span id="rail-theme-icon" aria-hidden="true">◐</span>
+        </button>
+
         <div class="font-stepper" role="group" aria-label="Sidebar font size">
           <button id="font-dec-btn" class="step-btn" type="button" title="Decrease font size (Cmd/Ctrl -)" aria-label="Decrease font size">A-</button>
           <span id="font-size-label" class="step-readout">13px</span>
@@ -289,6 +491,26 @@
         </div>
       </div>
     </footer>
+
+    <!-- Keyboard Shortcuts & Quick Help Sheet (? icon on Mini-Rail) -->
+    <div id="shortcuts-popover" class="shortcuts-popover hidden" role="dialog" aria-label="Keyboard Shortcuts and Quick Help">
+      <div class="shortcuts-head">
+        <span class="shortcuts-title">Keyboard &amp; Quick Tips</span>
+        <button id="shortcuts-close-btn" class="ai-close-btn" type="button" title="Close (Esc)" aria-label="Close shortcuts">×</button>
+      </div>
+      <div class="shortcuts-grid">
+        <div class="sc-row"><span>Focus Search</span><kbd>/</kbd> <kbd>⌘K</kbd></div>
+        <div class="sc-row"><span>Ask Gemini AI</span><kbd>⌘J</kbd></div>
+        <div class="sc-row"><span>Undo / Redo</span><kbd>⌘Z</kbd> <kbd>⇧⌘Z</kbd></div>
+        <div class="sc-row"><span>Switch Space 1–9</span><kbd>⌥1..9</kbd></div>
+        <div class="sc-row"><span>Copy Active Tab URL</span><kbd>⇧⌘C</kbd></div>
+        <div class="sc-row"><span>Scale Sidebar Font</span><kbd>⌘+</kbd> <kbd>⌘-</kbd></div>
+      </div>
+      <div class="shortcuts-tips">
+        <div>• <strong>Right-click</strong> any tab, Space, or folder to rename, move, or split side-by-side.</div>
+        <div>• <strong>Drag</strong> tabs onto Pinned, To-Do, or any Folder — or drag outside to pop into a new window.</div>
+      </div>
+    </div>
   </div>
 
   <script type="module" src="sidepanel.js"></script>

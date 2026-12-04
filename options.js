@@ -122,6 +122,9 @@ function updateSegmentedControls() {
   document.querySelectorAll("#sweep-interval-group .seg-btn").forEach((btn) => {
     btn.classList.toggle("active", Number(btn.dataset.minutes) === draft.sweepIntervalMinutes);
   });
+  document.querySelectorAll("#layout-group .seg-btn").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.layout === (draft.sidebarLayout || "rail"));
+  });
   document.querySelectorAll("#density-group .seg-btn").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.density === draft.density);
   });
@@ -451,6 +454,7 @@ async function persistForm() {
       density: draft.density,
       glowMode: draft.glowMode,
       themeMode: draft.themeMode || "auto",
+      sidebarLayout: draft.sidebarLayout || "rail",
       protectedDomains: draft.protectedDomains,
       customRules: draft.customRules,
       hiddenSpaces: draft.hiddenSpaces,
@@ -494,6 +498,13 @@ els.idleDays.addEventListener("input", updatePresetHighlights);
 document.querySelectorAll("#sweep-interval-group .seg-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
     draft.sweepIntervalMinutes = Number(btn.dataset.minutes);
+    updateSegmentedControls();
+  });
+});
+
+document.querySelectorAll("#layout-group .seg-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    draft.sidebarLayout = btn.dataset.layout;
     updateSegmentedControls();
   });
 });

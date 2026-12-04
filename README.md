@@ -16,7 +16,11 @@ No accounts. No tracking. No external backend. Everything syncs natively through
 | :---: | :---: |
 | ![Command Dashboard — Dark Theme](./docs/dashboard-dark.png) | ![Command Dashboard — Psychedelic Theme](./docs/dashboard-psychedelic.png) |
 
-| Side Panel (`Psychedelic`) | Side Panel (`Dark`) |
+| Side Panel (`Prism Rail`) | Prism Rail (`Apps Launchpad`) |
+| :---: | :---: |
+| <img src="./docs/sidebar-prism-rail.png" alt="Rainbow Sidebar — Prism Rail Layout" width="360" /> | <img src="./docs/sidebar-prism-apps.png" alt="Rainbow Sidebar — Prism Rail Apps Launchpad" width="360" /> |
+
+| Side Panel (`Psychedelic — Classic`) | Side Panel (`Dark — Classic`) |
 | :---: | :---: |
 | <img src="./docs/sidebar-psychedelic.png" alt="Rainbow Sidebar — Psychedelic Theme" width="360" /> | <img src="./docs/sidebar-dark.png" alt="Rainbow Sidebar — Dark Theme" width="360" /> |
 
@@ -24,6 +28,8 @@ No accounts. No tracking. No external backend. Everything syncs natively through
 
 ## ✨ Features
 
+- **Toggleable Prism Rail & Classic Layouts (`◫` 1-Click Switch)** — Switch anytime between **Classic** and the new **Prism Rail** layout (42px vertical mini-rail with Spaces, pinned app icons, 1-click **Apps Launchpad**, and a flush bottom-left S-curve **`★ Ask AI`** tab).
+- **Scalable Large-Font Ergonomics (`11px`–`24px`)** — Independent per-device font sizing with adaptive labels and clean 2-line wrapping so text stays legible and never clips mid-word.
 - **Customizable Workspaces (`✦ All`, `💼 Work`, `⚡ Dev`, `🎨 Creative`, `✨ Personal`)** — Filter folders and space pins across both the Side Panel and New Tab Dashboard. Show, hide, or rename workspaces in Settings — or right-click any workspace pill to rename on the fly (`Alt + 1..5`).
 - **Universal `⌘K` Command Palette** — Press `⌘K` or `/` on the New Tab Dashboard to fuzzy-search across Open Tabs, Synced Devices' Tabs, Pinned Favorites, To-Do Tabs, Bookmarks, Workspaces, Themes, and instant `> gemini <prompt>` AI queries.
 - **Synced `★ Pinned Favorites` Dock** — Drag-and-drop rearrangeable pinned squircles synced automatically across all your Chrome computers via Chrome Bookmarks, displayed in both the Sidebar and Command Dashboard.

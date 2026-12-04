@@ -81,7 +81,7 @@ test("categorizeTab prioritizes custom user rules (domain, path, and keyword)", 
   ];
 
   assert.equal(
-    categorizeTab({ url: "https://portal.acmeops.example.com/dispatch", title: "Dispatch" }, customRules),
+    categorizeTab({ url: "https://app.acmeops.example.com/dispatch", title: "Dispatch" }, customRules),
     "Acme Ops"
   );
   assert.equal(
@@ -365,8 +365,32 @@ test("utility helpers: protected domains, isArchivableUrl, formatIdleAge, normal
   assert.equal(normalized.glowMode, "vibrant");
   assert.equal(normalized.rootFolderName, "Rainbow Sidebar");
   assert.equal(normalized.tabPromoteDelaySeconds, 15);
+  assert.equal(normalized.sidebarLayout, "rail");
+  assert.equal(normalized.railSpacesExpanded, true);
+  assert.deepEqual(normalized.customLaunchpadApps, []);
   assert.deepEqual(normalized.protectedDomains, ["mail.google.com"]);
   assert.deepEqual(normalized.customRules, [{ pattern: "ableton.com", category: "Music" }]);
+});
+
+test("normalizeSettings validates sidebarLayout, railSpacesExpanded, and customLaunchpadApps", () => {
+  assert.equal(normalizeSettings({}).sidebarLayout, "rail");
+  assert.equal(normalizeSettings({ sidebarLayout: "classic" }).sidebarLayout, "classic");
+  assert.equal(normalizeSettings({ sidebarLayout: "rail" }).sidebarLayout, "rail");
+  assert.equal(normalizeSettings({ sidebarLayout: "invalid" }).sidebarLayout, "rail");
+  assert.equal(normalizeSettings({ railSpacesExpanded: false }).railSpacesExpanded, false);
+  assert.equal(normalizeSettings({ railSpacesExpanded: "yes" }).railSpacesExpanded, true);
+
+  const withApps = normalizeSettings({
+    customLaunchpadApps: [
+      { title: "  Stripe  ", url: "https://dashboard.stripe.com", category: "Billing" },
+      { title: "Bad", url: "javascript:alert(1)" },
+      { title: "", url: "http://example.com" },
+    ],
+  });
+  assert.deepEqual(withApps.customLaunchpadApps, [
+    { title: "Stripe", url: "https://dashboard.stripe.com", category: "Billing" },
+    { title: "http://example.com", url: "http://example.com", category: "Custom" },
+  ]);
 });
 
 test("normalizeSettings handles tabPromoteDelaySeconds presets, disable (-1), immediate (0), custom durations, and bounds", () => {
