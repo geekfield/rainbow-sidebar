@@ -2816,8 +2816,8 @@ html[data-theme="light"] .device-badge {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 5px 10px;
+  gap: 4px;
+  padding: 4px 6px;
   background: var(--bg-canvas);
   border-top: 1px solid var(--border-hairline);
   min-width: 0;
@@ -2826,7 +2826,7 @@ html[data-theme="light"] .device-badge {
 .dock-left {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
   flex: 1;
 }
@@ -2901,8 +2901,8 @@ html[data-theme="light"] .device-badge {
   background: transparent;
   border: none;
   color: var(--tx-1);
-  padding: 2px 6px;
-  font-size: 10.5px;
+  padding: 2px 4.5px;
+  font-size: 10px;
   font-weight: 650;
   font-family: inherit;
   border-radius: 5px;
@@ -2920,9 +2920,9 @@ html[data-theme="light"] .device-badge {
 }
 
 .step-readout {
-  font-size: 10.5px;
+  font-size: 10px;
   color: var(--tx-2);
-  min-width: 30px;
+  min-width: 25px;
   text-align: center;
   font-variant-numeric: tabular-nums;
   user-select: none;
@@ -3723,8 +3723,9 @@ html[data-layout="rail"][data-theme="light"] .ai-dock-body:not(.hidden) {
 }
 
 html[data-layout="rail"] .bottom-dock {
-  padding: 0 8px 0 0;
-  min-height: 31px;
+  padding: 0 6px 0 0;
+  gap: 4px;
+  min-height: 30px;
   align-items: stretch;
   overflow: hidden;
   background: var(--rail-surface-outer, #1c1e22);
@@ -3750,20 +3751,20 @@ html[data-layout="rail"] .hx-ask-ai-fab {
   position: relative;
   align-self: stretch;
   height: 100%;
-  min-height: 31px;
+  min-height: 30px;
   margin: 0;
-  padding: 0 38px 0 11px;
+  padding: 0 26px 0 9px;
   display: inline-flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 5.5px;
+  gap: 4.5px;
   border: 0;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
   color: #0e0d12;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 750;
   letter-spacing: 0.01em;
   line-height: 1;
