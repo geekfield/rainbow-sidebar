@@ -161,6 +161,28 @@
         </div>
 
         <div class="field">
+          <label for="promote-delay-custom-val">Move viewed tab to top after</label>
+          <p class="hint">How long you must stay on a webpage before it moves to the top of Open Tabs. Prevents tabs from jumping under your cursor when clicking through pages.</p>
+          <div class="seg-group" id="promote-delay-group" style="flex-wrap: wrap;">
+            <button type="button" class="seg-btn" data-delay="-1">Off (Never)</button>
+            <button type="button" class="seg-btn" data-delay="0">0s</button>
+            <button type="button" class="seg-btn" data-delay="15">15s</button>
+            <button type="button" class="seg-btn" data-delay="30">30s</button>
+            <button type="button" class="seg-btn" data-delay="60">1 min</button>
+            <button type="button" class="seg-btn" data-delay="300">5 min</button>
+            <button type="button" class="seg-btn" data-delay="900">15 min</button>
+            <button type="button" class="seg-btn" data-delay="custom">Custom</button>
+          </div>
+          <div id="promote-delay-custom-row" class="custom-delay-row hidden">
+            <input id="promote-delay-custom-val" type="number" min="1" max="1440" step="1" value="2" />
+            <select id="promote-delay-custom-unit" aria-label="Custom dwell time unit">
+              <option value="1">seconds</option>
+              <option value="60" selected>minutes</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
           <label>Theme</label>
           <p class="hint">Syncs across Rainbow Sidebar, Command Dashboard, and Settings.</p>
           <div class="seg-group" id="theme-group" style="flex-wrap: wrap;">

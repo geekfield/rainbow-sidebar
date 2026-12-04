@@ -105,6 +105,7 @@ html[data-theme="light"] .btn-prism-inner {
 html[data-theme="light"] input[type="text"],
 html[data-theme="light"] input[type="password"],
 html[data-theme="light"] input[type="number"],
+html[data-theme="light"] select,
 html[data-theme="light"] .seg-group,
 html[data-theme="light"] .font-preview,
 html[data-theme="light"] .rule-row,
@@ -556,6 +557,18 @@ input[type="range"] {
 .unit {
   color: var(--tx-2);
   font-size: 12.5px;
+}
+
+.custom-delay-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  flex-wrap: wrap;
+}
+
+.custom-delay-row input[type="number"] {
+  width: 92px;
 }
 
 .seg-group {

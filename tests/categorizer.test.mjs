@@ -364,8 +364,27 @@ test("utility helpers: protected domains, isArchivableUrl, formatIdleAge, normal
   assert.equal(normalized.density, "compact");
   assert.equal(normalized.glowMode, "vibrant");
   assert.equal(normalized.rootFolderName, "Rainbow Sidebar");
+  assert.equal(normalized.tabPromoteDelaySeconds, 15);
   assert.deepEqual(normalized.protectedDomains, ["mail.google.com"]);
   assert.deepEqual(normalized.customRules, [{ pattern: "ableton.com", category: "Music" }]);
+});
+
+test("normalizeSettings handles tabPromoteDelaySeconds presets, disable (-1), immediate (0), custom durations, and bounds", () => {
+  assert.equal(normalizeSettings({}).tabPromoteDelaySeconds, 15);
+  assert.equal(normalizeSettings({ tabPromoteDelaySeconds: -1 }).tabPromoteDelaySeconds, -1);
+  assert.equal(normalizeSettings({ tabPromoteDelaySeconds: -99 }).tabPromoteDelaySeconds, -1);
+  assert.equal(normalizeSettings({ tabPromoteDelaySeconds: 0 }).tabPromoteDelaySeconds, 0);
+  assert.equal(normalizeSettings({ tabPromoteDelaySeconds: 15 }).tabPromoteDelaySeconds, 15);
+  assert.equal(normalizeSettings({ tabPromoteDelaySeconds: 30 }).tabPromoteDelaySeconds, 30);
+  assert.equal(normalizeSettings({ tabPromoteDelaySeconds: 60 }).tabPromoteDelaySeconds, 60);
+  assert.equal(normalizeSettings({ tabPromoteDelaySeconds: 300 }).tabPromoteDelaySeconds, 300);
+  assert.equal(normalizeSettings({ tabPromoteDelaySeconds: 900 }).tabPromoteDelaySeconds, 900);
+  assert.equal(normalizeSettings({ tabPromoteDelaySeconds: 3600 }).tabPromoteDelaySeconds, 3600);
+  assert.equal(normalizeSettings({ tabPromoteDelaySeconds: 100000 }).tabPromoteDelaySeconds, 86400);
+  assert.equal(normalizeSettings({ tabPromoteDelaySeconds: "invalid" }).tabPromoteDelaySeconds, 15);
+  assert.equal(normalizeSettings({ tabPromoteDelaySeconds: "" }).tabPromoteDelaySeconds, 15);
+  assert.equal(normalizeSettings({ tabPromoteDelaySeconds: null }).tabPromoteDelaySeconds, 15);
+  assert.equal(normalizeSettings({ tabPromoteDelaySeconds: false }).tabPromoteDelaySeconds, 15);
 });
 
 test("shouldDetachTabToNewWindow triggers only when dragged outside sidebar without internal drop", () => {

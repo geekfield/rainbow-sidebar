@@ -1,4 +1,4 @@
-import { CATEGORIES, DEFAULT_SETTINGS, DEFAULT_SPACES } from "./lib/constants.js";
+import { CATEGORIES, DEFAULT_SETTINGS, DEFAULT_SPACES, PROMOTE_DELAY_PRESETS } from "./lib/constants.js";
 import {
   categorizeTab,
   isUrlProtected,
@@ -23,6 +23,9 @@ const els = {
   sidebarFontSize: document.getElementById("sidebar-font-size"),
   fontSizeReadout: document.getElementById("font-size-readout"),
   fontPreview: document.getElementById("font-preview"),
+  promoteDelayCustomRow: document.getElementById("promote-delay-custom-row"),
+  promoteDelayCustomVal: document.getElementById("promote-delay-custom-val"),
+  promoteDelayCustomUnit: document.getElementById("promote-delay-custom-unit"),
   addProtectedForm: document.getElementById("add-protected-form"),
   protectedDomainInput: document.getElementById("protected-domain-input"),
   protectedList: document.getElementById("protected-list"),
@@ -62,6 +65,24 @@ let draft = {
   spaceNames: {},
   spaceDashboards: {},
 };
+let promoteCustomActive = false;
+
+function readCustomPromoteSeconds() {
+  const val = Math.max(1, Math.min(1440, Math.round(Number(els.promoteDelayCustomVal?.value) || 1)));
+  const unit = Number(els.promoteDelayCustomUnit?.value) === 60 ? 60 : 1;
+  return Math.min(86400, val * unit);
+}
+
+function syncPromoteCustomInputsFromSeconds(sec) {
+  if (!els.promoteDelayCustomVal || !els.promoteDelayCustomUnit) return;
+  if (sec >= 60 && sec % 60 === 0) {
+    els.promoteDelayCustomVal.value = String(Math.max(1, Math.min(1440, Math.round(sec / 60))));
+    els.promoteDelayCustomUnit.value = "60";
+  } else {
+    els.promoteDelayCustomVal.value = String(Math.max(1, Math.min(1440, Math.round(sec))));
+    els.promoteDelayCustomUnit.value = "1";
+  }
+}
 
 for (const cat of CATEGORIES) {
   const opt = document.createElement("option");
@@ -104,6 +125,15 @@ function updateSegmentedControls() {
   document.querySelectorAll("#density-group .seg-btn").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.density === draft.density);
   });
+  const delaySec = draft.tabPromoteDelaySeconds ?? DEFAULT_SETTINGS.tabPromoteDelaySeconds;
+  document.querySelectorAll("#promote-delay-group .seg-btn").forEach((btn) => {
+    if (btn.dataset.delay === "custom") {
+      btn.classList.toggle("active", promoteCustomActive);
+    } else {
+      btn.classList.toggle("active", !promoteCustomActive && Number(btn.dataset.delay) === delaySec);
+    }
+  });
+  els.promoteDelayCustomRow?.classList.toggle("hidden", !promoteCustomActive);
   document.querySelectorAll("#theme-group .seg-btn").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.theme === (draft.themeMode || "auto"));
   });
@@ -359,6 +389,11 @@ function applyDraftToForm() {
   els.aiCategorize.checked = Boolean(draft.aiCategorizeEnabled);
   els.rootFolderName.value = draft.rootFolderName;
   els.sidebarFontSize.value = String(draft.sidebarFontSize);
+  const delaySec = draft.tabPromoteDelaySeconds ?? DEFAULT_SETTINGS.tabPromoteDelaySeconds;
+  promoteCustomActive = !PROMOTE_DELAY_PRESETS.includes(delaySec);
+  if (promoteCustomActive) {
+    syncPromoteCustomInputsFromSeconds(delaySec);
+  }
   els.geminiModel.value = draft.geminiModel || "gemini-flash-lite-latest";
   if (els.displayName) els.displayName.value = draft.displayName || "";
   if (els.weatherCity) els.weatherCity.value = draft.weatherCity || "";
@@ -398,6 +433,9 @@ async function loadIntoForm() {
 
 async function persistForm() {
   const nextWeatherCity = els.weatherCity?.value.trim() || "";
+  const tabPromoteDelaySeconds = promoteCustomActive
+    ? readCustomPromoteSeconds()
+    : draft.tabPromoteDelaySeconds;
   const [saved] = await Promise.all([
     saveSettings({
       idleDays: Number(els.idleDays.value),
@@ -406,6 +444,7 @@ async function persistForm() {
       skipPinned: els.skipPinned.checked,
       skipAudible: els.skipAudible.checked,
       focusExistingTab: els.focusExisting.checked,
+      tabPromoteDelaySeconds,
       aiCategorizeEnabled: els.aiCategorize.checked,
       rootFolderName: els.rootFolderName.value.trim() || DEFAULT_SETTINGS.rootFolderName,
       sidebarFontSize: Number(els.sidebarFontSize.value),
@@ -464,6 +503,32 @@ document.querySelectorAll("#density-group .seg-btn").forEach((btn) => {
     draft.density = btn.dataset.density;
     updateSegmentedControls();
   });
+});
+
+document.querySelectorAll("#promote-delay-group .seg-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    if (btn.dataset.delay === "custom") {
+      promoteCustomActive = true;
+      draft.tabPromoteDelaySeconds = readCustomPromoteSeconds();
+      updateSegmentedControls();
+      els.promoteDelayCustomVal?.focus();
+      els.promoteDelayCustomVal?.select();
+    } else {
+      promoteCustomActive = false;
+      draft.tabPromoteDelaySeconds = Number(btn.dataset.delay);
+      updateSegmentedControls();
+    }
+  });
+});
+
+els.promoteDelayCustomVal?.addEventListener("input", () => {
+  promoteCustomActive = true;
+  draft.tabPromoteDelaySeconds = readCustomPromoteSeconds();
+});
+
+els.promoteDelayCustomUnit?.addEventListener("change", () => {
+  promoteCustomActive = true;
+  draft.tabPromoteDelaySeconds = readCustomPromoteSeconds();
 });
 
 document.querySelectorAll("#theme-group .seg-btn").forEach((btn) => {
@@ -554,6 +619,9 @@ els.exportBtn.addEventListener("click", () => {
     skipPinned: els.skipPinned.checked,
     skipAudible: els.skipAudible.checked,
     focusExistingTab: els.focusExisting.checked,
+    tabPromoteDelaySeconds: promoteCustomActive
+      ? readCustomPromoteSeconds()
+      : draft.tabPromoteDelaySeconds,
     rootFolderName: els.rootFolderName.value.trim() || DEFAULT_SETTINGS.rootFolderName,
     sidebarFontSize: Number(els.sidebarFontSize.value),
     displayName: els.displayName?.value.trim() || "",

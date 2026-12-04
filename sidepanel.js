@@ -921,7 +921,6 @@ function renderFooter() {
 // --- Arc Core Window / Tab Helpers & Right-Click Context Menu ---
 
 const TAB_PREVIEW_DELAY_MS = 650;
-const TAB_PROMOTE_DELAY_MS = 10_000;
 const MAX_HISTORY_STACK = 30;
 const undoStack = [];
 const redoStack = [];
@@ -981,8 +980,8 @@ async function runRedoShortcut() {
 }
 
 const displayOrderTimestamps = new Map();
-let lastSeenActiveTabId = null;
-let promoteTabTimer = null;
+const lastSeenActiveByWindow = new Map(); // windowId -> tabId | null
+const promoteTimersByWindow = new Map(); // windowId -> timerId
 let tabPreviewTimer = null;
 let tabPreviewShownInPage = false;
 let tabPreviewWindowId = null;
@@ -3010,7 +3009,10 @@ function showBookmarkContextMenu(bm, liveTab, clientX, clientY) {
     }
     state.folderOpenedUrls = new Set(state.folderOpenedTabIds.values());
     persistFolderOpenedUrls();
-    await openOrFocusUrl(bm.url);
+    const opened = await openOrFocusUrl(bm.url);
+    if (opened?.id !== undefined) {
+      displayOrderTimestamps.set(opened.id, Date.now());
+    }
     await fetchAllData();
   });
   addItem("↗ Open in New Window", () => openUrlInNewWindow(bm.url));
@@ -3620,11 +3622,75 @@ function renderOpenTabsSection() {
     els.unsortedCountPill.classList.add("hidden");
   }
 
-  // Seed frozen display order timestamps so clicking a tab doesn't immediately jump it to the top.
-  // Only promote an active tab to the top after staying on it for 10 seconds (TAB_PROMOTE_DELAY_MS).
+  // Seed frozen display order timestamps from dwell-verified stored tabTimestamps first
+  // (never Chrome's tab.lastAccessed on click!) so clicking a tab never jumps it prematurely.
   const openIds = new Set(state.openTabs.map((t) => t.id));
   for (const id of displayOrderTimestamps.keys()) {
     if (!openIds.has(id)) displayOrderTimestamps.delete(id);
+  }
+  for (const tab of state.openTabs) {
+    if (!displayOrderTimestamps.has(tab.id)) {
+      const storedTabTs = state.tabTimestamps?.[String(tab.id)];
+      const seedTs =
+        typeof storedTabTs === "number" && Number.isFinite(storedTabTs) && storedTabTs > 0
+          ? storedTabTs
+          : resolveLastAccessed(tab, state.tabTimestamps, state.urlTimestamps, now);
+      displayOrderTimestamps.set(tab.id, seedTs);
+    }
+  }
+
+  // Per-window dwell tracking (including pinned tabs so switching to a pinned tab cancels dwell!)
+  const tabsByWindow = new Map();
+  for (const t of state.openTabs) {
+    const winId = t.windowId ?? -1;
+    if (!tabsByWindow.has(winId)) tabsByWindow.set(winId, []);
+    tabsByWindow.get(winId).push(t);
+  }
+  for (const winId of [...lastSeenActiveByWindow.keys()]) {
+    if (!tabsByWindow.has(winId)) {
+      lastSeenActiveByWindow.delete(winId);
+      if (promoteTimersByWindow.has(winId)) {
+        clearTimeout(promoteTimersByWindow.get(winId));
+        promoteTimersByWindow.delete(winId);
+      }
+    }
+  }
+  for (const [winId, winTabs] of tabsByWindow.entries()) {
+    const activeTab = winTabs.find((t) => t.active) || null;
+    const activeId = activeTab ? activeTab.id : null;
+    if (!lastSeenActiveByWindow.has(winId)) {
+      lastSeenActiveByWindow.set(winId, activeId);
+    } else if (lastSeenActiveByWindow.get(winId) !== activeId) {
+      lastSeenActiveByWindow.set(winId, activeId);
+      if (promoteTimersByWindow.has(winId)) {
+        clearTimeout(promoteTimersByWindow.get(winId));
+        promoteTimersByWindow.delete(winId);
+      }
+      const delaySec = state.settings.tabPromoteDelaySeconds ?? 15;
+      if (activeTab && !activeTab.pinned && activeId !== null && delaySec >= 0) {
+        if (delaySec === 0) {
+          displayOrderTimestamps.set(activeId, now);
+          state.tabTimestamps[String(activeId)] = now;
+        } else {
+          const timer = setTimeout(() => {
+            promoteTimersByWindow.delete(winId);
+            const currentDelay = state.settings.tabPromoteDelaySeconds ?? 15;
+            if (
+              currentDelay >= 0 &&
+              lastSeenActiveByWindow.get(winId) === activeId &&
+              displayOrderTimestamps.has(activeId) &&
+              state.openTabs.some((t) => t.id === activeId && t.active && !t.pinned)
+            ) {
+              const promotedAt = Date.now();
+              displayOrderTimestamps.set(activeId, promotedAt);
+              state.tabTimestamps[String(activeId)] = promotedAt;
+              renderOpenTabsSection();
+            }
+          }, delaySec * 1000);
+          promoteTimersByWindow.set(winId, timer);
+        }
+      }
+    }
   }
 
   let staleCount = 0;
@@ -3635,9 +3701,6 @@ function renderOpenTabsSection() {
       state.urlTimestamps,
       now
     );
-    if (!displayOrderTimestamps.has(tab.id)) {
-      displayOrderTimestamps.set(tab.id, lastAccessed);
-    }
     const idleMs = tab.active ? 0 : Math.max(0, now - lastAccessed);
     const stale = isTabStale(tab, {
       thresholdDays: state.settings.idleDays,
@@ -3651,27 +3714,10 @@ function renderOpenTabsSection() {
     const isProtected = isUrlProtected(tab.url, state.settings.protectedDomains);
     if (stale) staleCount += 1;
     const displayTs = displayOrderTimestamps.get(tab.id) ?? lastAccessed;
+    const displayIdleMs = Math.max(0, now - displayTs);
     const visitCount = getVisitCountForUrl(tab.url);
-    return { tab, lastAccessed, displayTs, visitCount, idleMs, stale, isProtected };
+    return { tab, lastAccessed, displayTs, displayIdleMs, visitCount, idleMs, stale, isProtected };
   });
-
-  const activeUnpinned = state.openTabs.find((t) => t.active && !t.pinned) || null;
-  if (activeUnpinned) {
-    if (lastSeenActiveTabId === null) {
-      lastSeenActiveTabId = activeUnpinned.id;
-    } else if (activeUnpinned.id !== lastSeenActiveTabId) {
-      lastSeenActiveTabId = activeUnpinned.id;
-      if (promoteTabTimer) clearTimeout(promoteTabTimer);
-      const targetId = activeUnpinned.id;
-      promoteTabTimer = setTimeout(() => {
-        promoteTabTimer = null;
-        if (lastSeenActiveTabId === targetId && displayOrderTimestamps.has(targetId)) {
-          displayOrderTimestamps.set(targetId, Date.now());
-          renderOpenTabsSection();
-        }
-      }, TAB_PROMOTE_DELAY_MS);
-    }
-  }
 
   els.tabCountOpen.textContent = String(state.openTabs.length);
   els.tabCountStale.textContent = String(staleCount);
@@ -3757,6 +3803,7 @@ function renderOpenTabsSection() {
 
           seenRemoteNorms.add(norm);
           const tabTs = (rTab.lastModified ? rTab.lastModified * 1000 : sessionTs) || Date.now();
+          const remoteIdleMs = Math.max(0, now - tabTs);
           filtered.push({
             isRemote: true,
             deviceName: devName,
@@ -3764,8 +3811,9 @@ function renderOpenTabsSection() {
             tab: { ...rTab, url: cleanUrl, groupId: -1 },
             lastAccessed: tabTs,
             displayTs: tabTs,
+            displayIdleMs: remoteIdleMs,
             visitCount: getVisitCountForUrl(cleanUrl),
-            idleMs: Math.max(0, Date.now() - tabTs),
+            idleMs: remoteIdleMs,
             stale: false,
             isProtected: false,
           });
@@ -3779,7 +3827,7 @@ function renderOpenTabsSection() {
   } else if (state.sortMode === "frequent") {
     filtered.sort((a, b) => b.visitCount - a.visitCount || b.displayTs - a.displayTs);
   } else if (state.sortMode === "oldest") {
-    filtered.sort((a, b) => b.idleMs - a.idleMs);
+    filtered.sort((a, b) => b.displayIdleMs - a.displayIdleMs);
   }
 
   els.openTabsCount.textContent = String(filtered.length);
@@ -3808,7 +3856,7 @@ function renderOpenTabsSection() {
   }
 
   const buildTabRow = (entry) => {
-    const { tab, visitCount, idleMs, stale, isProtected, isRemote, deviceName, deviceTag } = entry;
+    const { tab, visitCount, idleMs, displayIdleMs, stale, isProtected, isRemote, deviceName, deviceTag } = entry;
 
     if (isRemote) {
       const row = document.createElement("div");
@@ -4013,13 +4061,14 @@ function renderOpenTabsSection() {
 
     const ageEl = document.createElement("span");
     ageEl.className = "age-badge";
+    const ageMs = typeof displayIdleMs === "number" ? displayIdleMs : idleMs;
     if (tab.active) {
       ageEl.classList.add("active");
       ageEl.textContent = "Active";
     } else {
-      ageEl.textContent = formatIdleAge(idleMs);
+      ageEl.textContent = formatIdleAge(ageMs);
       if (stale) ageEl.classList.add("stale");
-      else if (idleMs >= thresholdMs * 0.6) ageEl.classList.add("aging");
+      else if (ageMs >= thresholdMs * 0.6) ageEl.classList.add("aging");
     }
     badgesWrap.appendChild(ageEl);
 
@@ -4153,7 +4202,7 @@ function renderOpenTabsSection() {
     if (!item.isRemote && typeof gid === "number" && gid > -1) {
       if (!groupedBuckets.has(gid)) groupedBuckets.set(gid, []);
       groupedBuckets.get(gid).push(item);
-    } else if (item.tab.active || item.idleMs < MS_PER_DAY) {
+    } else if (item.displayIdleMs < MS_PER_DAY) {
       todayTabs.push(item);
     } else {
       recentTabs.push(item);
@@ -5118,10 +5167,32 @@ chrome.tabs?.onUpdated?.addListener((_id, info) => {
   }
 });
 
+chrome.runtime?.onMessage?.addListener((msg) => {
+  if (msg?.type === "TAB_PROMOTED" && msg.tabId !== undefined) {
+    const delaySec = state.settings.tabPromoteDelaySeconds ?? 15;
+    if (delaySec >= 0 && displayOrderTimestamps.has(msg.tabId)) {
+      const promotedTab = state.openTabs.find((t) => t.id === msg.tabId);
+      if (promotedTab && !promotedTab.active) return;
+      if (promotedTab?.windowId !== undefined && promoteTimersByWindow.has(promotedTab.windowId)) {
+        clearTimeout(promoteTimersByWindow.get(promotedTab.windowId));
+        promoteTimersByWindow.delete(promotedTab.windowId);
+      }
+      const promotedAt = Date.now();
+      displayOrderTimestamps.set(msg.tabId, promotedAt);
+      state.tabTimestamps[String(msg.tabId)] = promotedAt;
+      renderOpenTabsSection();
+    }
+  }
+});
+
 chrome.storage?.onChanged?.addListener((changes) => {
   if (changes[STORAGE_KEYS.SETTINGS]?.newValue || changes.arcDeviceUiPrefs?.newValue) {
     getSettings().then((merged) => {
       state.settings = merged;
+      if ((merged.tabPromoteDelaySeconds ?? 15) < 0) {
+        for (const timer of promoteTimersByWindow.values()) clearTimeout(timer);
+        promoteTimersByWindow.clear();
+      }
       applyAppearance(state.settings);
       renderAll();
     });

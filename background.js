@@ -121,7 +121,11 @@ async function seedAllOpenTabTimestamps() {
 
   for (const tab of tabs) {
     if (tab.id === undefined) continue;
-    const effective = resolveLastAccessed(tab, maps.tabTimestamps, maps.urlTimestamps, now);
+    const existingTabTs = maps.tabTimestamps[String(tab.id)];
+    const effective =
+      typeof existingTabTs === "number" && Number.isFinite(existingTabTs) && existingTabTs > 0
+        ? existingTabTs
+        : resolveLastAccessed(tab, maps.tabTimestamps, maps.urlTimestamps, now);
     nextTabMap[String(tab.id)] = effective;
     if (tab.url && isArchivableUrl(tab.url)) {
       const norm = normalizeUrlForDedup(tab.url);
@@ -1220,6 +1224,12 @@ chrome.storage.onChanged.addListener((changes) => {
   if (next?.sweepIntervalMinutes) {
     syncAlarmSchedule(next.sweepIntervalMinutes);
   }
+  if (next?.tabPromoteDelaySeconds !== undefined && Number(next.tabPromoteDelaySeconds) < 0) {
+    for (const entry of activeDwellByWindow.values()) {
+      if (entry.timer) clearTimeout(entry.timer);
+    }
+    activeDwellByWindow.clear();
+  }
 });
 
 // --- Tab Hover Preview Thumbnail Cache (LRU + chrome.storage.session) ---
@@ -1327,18 +1337,69 @@ async function maybeRememberTabTitle(tab) {
   await saveOriginalTitle(normalizeUrlForDedup(tab.url), cleaned);
 }
 
-chrome.tabs.onActivated.addListener(async ({ tabId }) => {
-  try {
-    const tab = await chrome.tabs.get(tabId);
-    await touchTab(tabId, tab?.url, Date.now());
+// Per-window dwell tracking so open tabs only move to top after continuous viewing >= tabPromoteDelaySeconds
+const activeDwellByWindow = new Map(); // windowId -> { tabId, timer }
+
+function clearWindowDwellTimer(windowId) {
+  const existing = activeDwellByWindow.get(windowId);
+  if (existing) {
+    if (existing.timer) clearTimeout(existing.timer);
+    activeDwellByWindow.delete(windowId);
+  }
+}
+
+function clearTabDwellTimers(tabId) {
+  for (const [winId, entry] of activeDwellByWindow.entries()) {
+    if (entry.tabId === tabId) {
+      if (entry.timer) clearTimeout(entry.timer);
+      activeDwellByWindow.delete(winId);
+    }
+  }
+}
+
+chrome.tabs.onActivated.addListener(async ({ tabId, windowId }) => {
+  clearWindowDwellTimer(windowId);
+  const pendingEntry = { tabId, timer: null };
+  activeDwellByWindow.set(windowId, pendingEntry);
+
+  const tab = await chrome.tabs.get(tabId).catch(() => null);
+  if (tab) {
     await maybeRememberTabTitle(tab);
+    scheduleCaptureTabPreview(tab, 350);
+  }
+
+  const settings = await getSettings();
+  if (activeDwellByWindow.get(windowId) !== pendingEntry) return;
+
+  const delaySec = settings.tabPromoteDelaySeconds ?? 15;
+  if (delaySec < 0) {
+    activeDwellByWindow.delete(windowId);
+    return;
+  }
+
+  if (delaySec === 0) {
+    activeDwellByWindow.delete(windowId);
+    await touchTab(tabId, tab?.url, Date.now());
     if (tab?.url && isArchivableUrl(tab.url)) {
       await incrementVisitCount(normalizeUrlForDedup(tab.url));
     }
-    scheduleCaptureTabPreview(tab, 350);
-  } catch {
-    await touchTab(tabId, null, Date.now());
+    chrome.runtime.sendMessage({ type: "TAB_PROMOTED", tabId }).catch(() => {});
+    return;
   }
+
+  pendingEntry.timer = setTimeout(async () => {
+    if (activeDwellByWindow.get(windowId) !== pendingEntry) return;
+    activeDwellByWindow.delete(windowId);
+    const currentSettings = await getSettings();
+    if ((currentSettings.tabPromoteDelaySeconds ?? 15) < 0) return;
+    const liveTab = await chrome.tabs.get(tabId).catch(() => null);
+    if (!liveTab || !liveTab.active) return;
+    await touchTab(tabId, liveTab.url, Date.now());
+    if (liveTab.url && isArchivableUrl(liveTab.url)) {
+      await incrementVisitCount(normalizeUrlForDedup(liveTab.url));
+    }
+    chrome.runtime.sendMessage({ type: "TAB_PROMOTED", tabId }).catch(() => {});
+  }, delaySec * 1000);
 });
 
 chrome.tabs.onCreated.addListener((tab) => {
@@ -1351,10 +1412,7 @@ chrome.tabs.onCreated.addListener((tab) => {
   }
 });
 
-chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
-  if (changeInfo.url || changeInfo.audible || tab.active) {
-    touchTab(tabId, changeInfo.url || tab.url, Date.now());
-  }
+chrome.tabs.onUpdated.addListener((_tabId, changeInfo, tab) => {
   if (changeInfo.title || changeInfo.status === "complete") {
     maybeRememberTabTitle(tab);
   }
@@ -1375,6 +1433,7 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
 });
 
 chrome.tabs.onRemoved.addListener(async (tabId, removeInfo) => {
+  clearTabDwellTimers(tabId);
   tabPreviewById.delete(tabId);
   const t = previewCaptureTimers.get(tabId);
   if (t) {
