@@ -236,11 +236,11 @@ function applyAppearance(settings) {
   const label = mode === "auto" ? `Auto (${effectiveTheme})` : meta.label;
   if (els.themeIcon && els.themeToggleBtn) {
     els.themeIcon.textContent = meta.icon;
-    els.themeToggleBtn.title = `Theme: ${label} — Click or press T to cycle · Right-click to pick theme`;
+    els.themeToggleBtn.title = `Theme: ${label} — Click for themes & settings menu (press T to cycle)`;
   }
   if (els.railThemeIcon && els.railThemeBtn) {
     els.railThemeIcon.textContent = meta.icon;
-    els.railThemeBtn.title = `Theme: ${label} — Click to cycle · Right-click to pick theme`;
+    els.railThemeBtn.title = `Theme: ${label} — Click for themes & settings menu (press T to cycle)`;
   }
   if (els.layoutToggleBtn) {
     els.layoutToggleBtn.setAttribute("aria-pressed", String(layoutMode === "rail"));
@@ -1529,6 +1529,8 @@ function applySectionVisibility() {
     els.railTodosHeader?.classList.add("hidden");
     els.railSpacesStack?.classList.add("hidden");
     els.railTreeDivider?.classList.add("hidden");
+    const hasPinned = (els.pinnedGrid?.children.length || 0) > 0;
+    els.pinnedSection?.classList.toggle("hidden", !hasPinned || (f !== "all" && f !== "open"));
     els.sectionBookmarks.classList.toggle("hidden", f !== "all" && f !== "bookmarks");
     els.sectionOpen.classList.toggle("hidden", f !== "all" && f !== "open" && f !== "stale");
     els.sectionDevices.classList.toggle("hidden", f !== "all" && f !== "devices");
@@ -5524,7 +5526,7 @@ document.addEventListener("keydown", (e) => {
     setAiDrawerOpen(!state.aiOpen);
   } else if (!isTyping && !e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === "t") {
     e.preventDefault();
-    els.themeToggleBtn.click();
+    cycleThemeMode();
   } else if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "c") {
     e.preventDefault();
     const activeTab = state.openTabs.find((t) => t.active);
@@ -5783,10 +5785,14 @@ async function cycleThemeMode() {
   showBanner(`Theme: ${THEME_META[next]?.label || next}`);
 }
 
-function openThemeContextMenu(clientX, clientY) {
+function openThemeContextMenu(clientX, clientY, anchorEl = null) {
+  const alreadyThemeMenu = activeContextMenuEl?.dataset?.menuKind === "theme-settings";
   closeTabContextMenu();
+  if (alreadyThemeMenu && anchorEl) return;
+
   const menu = document.createElement("div");
   menu.className = "arc-context-menu";
+  menu.dataset.menuKind = "theme-settings";
   menu.setAttribute("role", "menu");
   const cur = state.settings.themeMode || "auto";
   for (const mode of THEME_MODES) {
@@ -5803,24 +5809,66 @@ function openThemeContextMenu(clientX, clientY) {
     });
     menu.appendChild(btn);
   }
+
+  const sep = document.createElement("div");
+  sep.className = "arc-ctx-sep";
+  menu.appendChild(sep);
+
+  const layoutBtn = document.createElement("button");
+  layoutBtn.type = "button";
+  layoutBtn.className = "arc-ctx-item";
+  const isRail = isRailLayout();
+  layoutBtn.textContent = isRail ? "☰ Switch to Classic Layout" : "◫ Switch to Prism Rail";
+  layoutBtn.addEventListener("click", async () => {
+    closeTabContextMenu();
+    await switchSidebarLayout(isRail ? "classic" : "rail");
+  });
+  menu.appendChild(layoutBtn);
+
+  const settingsBtn = document.createElement("button");
+  settingsBtn.type = "button";
+  settingsBtn.className = "arc-ctx-item";
+  settingsBtn.textContent = "⚙ Open Sidebar Settings...";
+  settingsBtn.addEventListener("click", () => {
+    closeTabContextMenu();
+    chrome.runtime.openOptionsPage();
+  });
+  menu.appendChild(settingsBtn);
+
+  menu.addEventListener("click", (e) => e.stopPropagation());
   document.body.appendChild(menu);
   const rect = menu.getBoundingClientRect();
-  menu.style.left = `${Math.min(Math.max(6, clientX), Math.max(6, window.innerWidth - rect.width - 8))}px`;
-  menu.style.top = `${Math.min(Math.max(6, clientY), Math.max(6, window.innerHeight - rect.height - 8))}px`;
+  let left = clientX;
+  let top = clientY;
+  if (anchorEl) {
+    const a = anchorEl.getBoundingClientRect();
+    left = a.left;
+    top = a.top > rect.height + 12 ? a.top - rect.height - 6 : a.bottom + 6;
+  }
+  menu.style.left = `${Math.min(Math.max(6, left), Math.max(6, window.innerWidth - rect.width - 8))}px`;
+  menu.style.top = `${Math.min(Math.max(6, top), Math.max(6, window.innerHeight - rect.height - 8))}px`;
   activeContextMenuEl = menu;
 }
 
-els.themeToggleBtn.addEventListener("click", cycleThemeMode);
+els.themeToggleBtn.addEventListener("click", (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  openThemeContextMenu(e.clientX, e.clientY, els.themeToggleBtn);
+});
 els.themeToggleBtn.addEventListener("contextmenu", (e) => {
   e.preventDefault();
   e.stopPropagation();
-  openThemeContextMenu(e.clientX, e.clientY);
+  openThemeContextMenu(e.clientX, e.clientY, els.themeToggleBtn);
 });
-els.railThemeBtn?.addEventListener("click", cycleThemeMode);
+els.railThemeBtn?.addEventListener("click", (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  openThemeContextMenu(e.clientX, e.clientY, els.railThemeBtn);
+});
 els.railThemeBtn?.addEventListener("contextmenu", (e) => {
   e.preventDefault();
   e.stopPropagation();
-  openThemeContextMenu(e.clientX, e.clientY);
+  openThemeContextMenu(e.clientX, e.clientY, els.railThemeBtn);
 });
 
 // --- Prism Rail Event Wiring ---
@@ -5832,17 +5880,25 @@ function setHelpPopoverOpen(open) {
   els.railHelpBtn?.setAttribute("aria-expanded", String(state.helpOpen));
 }
 
-els.layoutToggleBtn?.addEventListener("click", async () => {
-  const next = isRailLayout() ? "classic" : "rail";
+async function switchSidebarLayout(next) {
   state.settings.sidebarLayout = next;
   if (next === "classic") {
     state.railView = "feed";
+    state.activeFilter = "all";
+    document.querySelectorAll(".filter-pill").forEach((b) => {
+      b.classList.toggle("active", b.dataset.filter === "all");
+    });
     setHelpPopoverOpen(false);
   }
   applyAppearance(state.settings);
   renderAll();
   await saveSettings({ sidebarLayout: next });
+  await fetchAllData();
   showBanner(next === "rail" ? "Switched to Prism Rail layout." : "Switched to Classic layout.");
+}
+
+els.layoutToggleBtn?.addEventListener("click", async () => {
+  await switchSidebarLayout(isRailLayout() ? "classic" : "rail");
 });
 
 els.topbarNewTabBtn?.addEventListener("click", () => chrome.tabs.create({}));

@@ -445,7 +445,7 @@ html[data-glow="off"] .prism-top-line::after {
   display: none;
 }
 
-/* Shell Grid: topbar + workspace-shell (minmax(0,1fr)) + bottom-dock */
+/* Shell Grid: workspace-shell (minmax(0,1fr)) + bottom-dock */
 .app {
   position: relative;
   z-index: 1;
@@ -453,7 +453,7 @@ html[data-glow="off"] .prism-top-line::after {
   height: 100%;
   height: 100dvh;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto;
   overflow: hidden;
 }
 
@@ -465,12 +465,32 @@ html[data-glow="off"] .prism-top-line::after {
   overflow: hidden;
 }
 
-.main-column {
+.rail-right-pane {
   min-height: 0;
   min-width: 0;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-rows: auto minmax(0, 1fr);
   overflow: hidden;
+}
+
+.main-column {
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.main-column > .cal-strip,
+.main-column > .filter-bar,
+.main-column > .ai-dock,
+.main-column > .spaces-bar {
+  flex-shrink: 0;
+}
+
+.main-column > .scroll-area {
+  flex: 1 1 0;
+  min-height: 0;
 }
 
 /* Classic mode defaults: hide Prism Rail-only chrome cleanly */
@@ -727,10 +747,10 @@ html[data-glow="off"] .morph-icon {
   line-height: 1;
 }
 
-/* Ultra-Slim Google Calendar ±6h Strip at Very Top of Sidebar */
+/* Ultra-Slim Google Calendar ±12h Strip aligned with Tabs Area */
 .cal-strip {
-  width: 100%;
-  margin: 0;
+  width: auto;
+  margin: 8px 10px 0;
   padding: 6px 8px 4px;
   border-radius: var(--radius-md);
   background: rgba(255, 255, 255, 0.032);
@@ -2094,6 +2114,12 @@ html[data-space-active="true"] .prism-top-line {
   background: var(--bg-tile-hover);
 }
 
+.arc-ctx-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--border-hairline);
+}
+
 .arc-ctx-item.danger {
   color: #fb7185;
 }
@@ -2478,7 +2504,7 @@ html[data-theme="light"] .device-badge {
 }
 
 /* ================================================================
-   ASK GEMINI / START T3 TASK DRAWER
+   ASK GEMINI DRAWER
    ================================================================ */
 .ai-dock {
   background: var(--bg-canvas);
@@ -3073,9 +3099,9 @@ html[data-layout="rail"] .rail-only-btn {
   display: inline-flex;
 }
 
-/* Sleek Minimal Single-Row Top Bar */
+/* Sleek Minimal Single-Row Top Bar (aligned with right main column) */
 html[data-layout="rail"] .topbar {
-  padding: 8px 10px 7px 9px;
+  padding: 8px 10px 7px 0;
   gap: 6px;
   background: transparent;
   backdrop-filter: none;
@@ -3140,7 +3166,7 @@ html[data-layout="rail"] .mini-rail {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 2px 0 6px;
+  padding: 8px 0 6px;
   gap: 6px;
   min-height: 0;
   overflow-y: auto;
@@ -3319,7 +3345,6 @@ html[data-theme="light"] .rail-btn.active {
 
 /* Right-Hand Main Inner Glass Column */
 html[data-layout="rail"] .main-column {
-  grid-template-rows: minmax(0, 1fr) auto;
   background: linear-gradient(
     180deg,
     var(--rail-surface-inner-top) 0%,
@@ -3328,6 +3353,11 @@ html[data-layout="rail"] .main-column {
   border-top-left-radius: 16px;
   border-top: 1px solid var(--border-hairline);
   border-left: 1px solid var(--border-hairline);
+}
+
+html[data-layout="rail"] .cal-strip {
+  margin: 10px 11px 0;
+  width: auto;
 }
 
 html[data-layout="rail"] .scroll-area {

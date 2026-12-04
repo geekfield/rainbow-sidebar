@@ -11,102 +11,7 @@
   <div class="prism-top-line" aria-hidden="true"></div>
 
   <div class="app">
-    <!-- Top Header + Search + Quick Controls -->
-    <header class="topbar">
-      <div class="topbar-row">
-        <div class="brand">
-          <span class="brand-orb" aria-hidden="true"></span>
-          <span class="brand-title">Rainbow Sidebar</span>
-        </div>
-
-        <!-- Search Bar (inline in Prism Rail topbar; full-width second row in Classic) -->
-        <div class="search-shell">
-          <svg class="search-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" width="13" height="13" aria-hidden="true">
-            <circle cx="9" cy="9" r="6"></circle>
-            <path d="M13.8 13.8L17.5 17.5" stroke-linecap="round"></path>
-          </svg>
-          <input
-            id="search-input"
-            type="text"
-            placeholder="Search tabs &amp; folders..."
-            autocomplete="off"
-            spellcheck="false"
-            aria-label="Search all tabs and bookmarks"
-          />
-          <kbd class="search-kbd kbd-hint" id="search-kbd">/</kbd>
-          <button id="search-clear-btn" class="search-clear hidden" type="button" title="Clear search (Esc)" aria-label="Clear search">&times;</button>
-        </div>
-
-        <div class="topbar-actions">
-          <button id="dedup-btn" class="chip-btn hidden" type="button" title="Close duplicate open tabs">
-            <span id="dedup-label">0 dups</span>
-          </button>
-          <button id="organize-all-btn" class="icon-btn organize-morph-btn classic-only-btn" type="button" title="Organize open tabs (&gt;1h old) into folders (tabs stay open)" aria-label="Organize All Tabs">
-            <span class="morph-icon morph-icon-organize" aria-hidden="true"></span>
-            <span id="unsorted-count-pill" class="hidden">0</span>
-          </button>
-          <button id="organize-stale-btn" class="hidden" type="button" aria-hidden="true">
-            <span id="stale-count-pill">0</span>
-          </button>
-          <button id="calendar-toggle-btn" class="cal-toggle-btn classic-only-btn" type="button" title="Toggle Google Calendar (±12h events)" aria-expanded="false">
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" width="13" height="13" aria-hidden="true">
-              <rect x="3" y="4.5" width="14" height="12.5" rx="2.2"></rect>
-              <path d="M6.5 2.5v3M13.5 2.5v3M3 8.5h14" stroke-linecap="round"></path>
-            </svg>
-            <span id="cal-btn-count" class="cal-btn-count hidden">0</span>
-          </button>
-          <button id="theme-toggle-btn" class="icon-btn classic-only-btn" type="button" title="Theme: Auto (click or press T to cycle · right-click to pick)" aria-label="Switch theme">
-            <span id="theme-icon" aria-hidden="true">◐</span>
-          </button>
-          <button id="refresh-btn" class="icon-btn classic-only-btn" type="button" title="Refresh tabs &amp; synced devices" aria-label="Refresh">
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" width="14" height="14" aria-hidden="true">
-              <path d="M16.5 10a6.5 6.5 0 1 1-1.6-4.3" stroke-linecap="round"></path>
-              <path d="M16.5 3.8v2.7h-2.7" stroke-linecap="round" stroke-linejoin="round"></path>
-            </svg>
-          </button>
-          <button id="topbar-new-tab-btn" class="icon-btn rail-only-btn" type="button" title="New Tab" aria-label="Open New Tab">
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" width="15" height="15" aria-hidden="true">
-              <path d="M10 4v12M4 10h12" stroke-linecap="round"></path>
-            </svg>
-          </button>
-          <button id="layout-toggle-btn" class="icon-btn layout-toggle-btn" type="button" title="Switch between Prism Rail &amp; Classic sidebar layout" aria-label="Toggle Prism Rail or Classic layout">
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" width="15" height="15" aria-hidden="true">
-              <rect x="2.5" y="3.5" width="15" height="13" rx="2.6"></rect>
-              <path d="M7.5 3.8v12.4" stroke-linecap="round"></path>
-            </svg>
-          </button>
-          <button id="settings-btn" class="icon-btn classic-only-btn" type="button" title="Settings" aria-label="Open Settings">
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" width="14" height="14" aria-hidden="true">
-              <circle cx="10" cy="10" r="2.8"></circle>
-              <path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4" stroke-linecap="round"></path>
-            </svg>
-          </button>
-        </div>
-      </div>
-
-      <!-- Slim Google Calendar ±12h Strip -->
-      <section class="cal-strip hidden" id="calendar-strip" aria-label="Google Calendar events">
-        <div class="cal-strip-head">
-          <button id="cal-prev-btn" class="cal-nav-btn" type="button" title="Previous day" aria-label="Previous day">‹</button>
-          <button id="cal-title-btn" class="cal-strip-title" type="button" title="Jump back to ±12h Today">Calendar · ±12h</button>
-          <button id="cal-next-btn" class="cal-nav-btn" type="button" title="Next day" aria-label="Next day">›</button>
-          <span class="arc-line" aria-hidden="true"></span>
-          <button id="cal-refresh-btn" class="inline-action" type="button" title="Refresh calendar events">↻</button>
-          <button id="cal-close-btn" class="inline-action" type="button" title="Hide calendar">×</button>
-        </div>
-        <div id="calendar-events-list" class="cal-events-list"></div>
-        <div id="cal-resize-handle" class="cal-resize-handle" role="separator" aria-orientation="horizontal" title="Drag to resize calendar (double-click to auto-fit)">
-          <span class="cal-resize-pill" aria-hidden="true"></span>
-        </div>
-      </section>
-
-      <div id="status-banner" class="status-banner hidden" role="status" aria-live="polite">
-        <span id="status-text" class="status-text"></span>
-        <button id="undo-btn" class="undo-btn hidden" type="button">Undo</button>
-      </div>
-    </header>
-
-    <!-- Workspace Split Shell: Left Mini-Rail (42px in Rail mode) + Right Main Column -->
+    <!-- Workspace Split Shell: Full-Height Left Mini-Rail (42px in Rail mode) + Right Pane (Topbar + Main Column) -->
     <div class="workspace-shell">
       <aside class="mini-rail" id="mini-rail" aria-label="Sidebar navigation rail">
         <!-- Top Glowing Rainbow Dashboard Orb -->
@@ -249,8 +154,104 @@
         </div>
       </aside>
 
-      <div class="main-column">
-        <!-- View Filter Pills (Classic mode) -->
+      <div class="rail-right-pane">
+        <!-- Top Header + Search + Quick Controls -->
+        <header class="topbar">
+          <div class="topbar-row">
+            <div class="brand">
+              <span class="brand-orb" aria-hidden="true"></span>
+              <span class="brand-title">Rainbow Sidebar</span>
+            </div>
+
+            <!-- Search Bar (inline in Prism Rail topbar; full-width second row in Classic) -->
+            <div class="search-shell">
+              <svg class="search-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" width="13" height="13" aria-hidden="true">
+                <circle cx="9" cy="9" r="6"></circle>
+                <path d="M13.8 13.8L17.5 17.5" stroke-linecap="round"></path>
+              </svg>
+              <input
+                id="search-input"
+                type="text"
+                placeholder="Search tabs &amp; folders..."
+                autocomplete="off"
+                spellcheck="false"
+                aria-label="Search all tabs and bookmarks"
+              />
+              <kbd class="search-kbd kbd-hint" id="search-kbd">/</kbd>
+              <button id="search-clear-btn" class="search-clear hidden" type="button" title="Clear search (Esc)" aria-label="Clear search">&times;</button>
+            </div>
+
+            <div class="topbar-actions">
+              <button id="dedup-btn" class="chip-btn hidden" type="button" title="Close duplicate open tabs">
+                <span id="dedup-label">0 dups</span>
+              </button>
+              <button id="organize-all-btn" class="icon-btn organize-morph-btn classic-only-btn" type="button" title="Organize open tabs (&gt;1h old) into folders (tabs stay open)" aria-label="Organize All Tabs">
+                <span class="morph-icon morph-icon-organize" aria-hidden="true"></span>
+                <span id="unsorted-count-pill" class="hidden">0</span>
+              </button>
+              <button id="organize-stale-btn" class="hidden" type="button" aria-hidden="true">
+                <span id="stale-count-pill">0</span>
+              </button>
+              <button id="calendar-toggle-btn" class="cal-toggle-btn classic-only-btn" type="button" title="Toggle Google Calendar (±12h events)" aria-expanded="false">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" width="13" height="13" aria-hidden="true">
+                  <rect x="3" y="4.5" width="14" height="12.5" rx="2.2"></rect>
+                  <path d="M6.5 2.5v3M13.5 2.5v3M3 8.5h14" stroke-linecap="round"></path>
+                </svg>
+                <span id="cal-btn-count" class="cal-btn-count hidden">0</span>
+              </button>
+              <button id="theme-toggle-btn" class="icon-btn classic-only-btn" type="button" title="Themes &amp; Settings — Click to open menu" aria-label="Themes and settings">
+                <span id="theme-icon" aria-hidden="true">◐</span>
+              </button>
+              <button id="refresh-btn" class="icon-btn classic-only-btn" type="button" title="Refresh tabs &amp; synced devices" aria-label="Refresh">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" width="14" height="14" aria-hidden="true">
+                  <path d="M16.5 10a6.5 6.5 0 1 1-1.6-4.3" stroke-linecap="round"></path>
+                  <path d="M16.5 3.8v2.7h-2.7" stroke-linecap="round" stroke-linejoin="round"></path>
+                </svg>
+              </button>
+              <button id="topbar-new-tab-btn" class="icon-btn rail-only-btn" type="button" title="New Tab" aria-label="Open New Tab">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" width="15" height="15" aria-hidden="true">
+                  <path d="M10 4v12M4 10h12" stroke-linecap="round"></path>
+                </svg>
+              </button>
+              <button id="layout-toggle-btn" class="icon-btn layout-toggle-btn" type="button" title="Switch between Prism Rail &amp; Classic sidebar layout" aria-label="Toggle Prism Rail or Classic layout">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" width="15" height="15" aria-hidden="true">
+                  <rect x="2.5" y="3.5" width="15" height="13" rx="2.6"></rect>
+                  <path d="M7.5 3.8v12.4" stroke-linecap="round"></path>
+                </svg>
+              </button>
+              <button id="settings-btn" class="icon-btn classic-only-btn" type="button" title="Settings" aria-label="Open Settings">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" width="14" height="14" aria-hidden="true">
+                  <circle cx="10" cy="10" r="2.8"></circle>
+                  <path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4" stroke-linecap="round"></path>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div id="status-banner" class="status-banner hidden" role="status" aria-live="polite">
+            <span id="status-text" class="status-text"></span>
+            <button id="undo-btn" class="undo-btn hidden" type="button">Undo</button>
+          </div>
+        </header>
+
+        <div class="main-column">
+          <!-- Slim Google Calendar ±12h Strip (matches exact width & position of tabs area) -->
+          <section class="cal-strip hidden" id="calendar-strip" aria-label="Google Calendar events">
+            <div class="cal-strip-head">
+              <button id="cal-prev-btn" class="cal-nav-btn" type="button" title="Previous day" aria-label="Previous day">‹</button>
+              <button id="cal-title-btn" class="cal-strip-title" type="button" title="Jump back to ±12h Today">Calendar · ±12h</button>
+              <button id="cal-next-btn" class="cal-nav-btn" type="button" title="Next day" aria-label="Next day">›</button>
+              <span class="arc-line" aria-hidden="true"></span>
+              <button id="cal-refresh-btn" class="inline-action" type="button" title="Refresh calendar events">↻</button>
+              <button id="cal-close-btn" class="inline-action" type="button" title="Hide calendar">×</button>
+            </div>
+            <div id="calendar-events-list" class="cal-events-list"></div>
+            <div id="cal-resize-handle" class="cal-resize-handle" role="separator" aria-orientation="horizontal" title="Drag to resize calendar (double-click to auto-fit)">
+              <span class="cal-resize-pill" aria-hidden="true"></span>
+            </div>
+          </section>
+
+          <!-- View Filter Pills (Classic mode) -->
         <nav class="filter-bar" aria-label="Filter view">
           <button class="filter-pill active" type="button" data-filter="all"><span>All</span></button>
           <button class="filter-pill" type="button" data-filter="open">
@@ -445,6 +446,7 @@
         <!-- Spaces Switcher Bar (Classic mode) -->
         <nav class="spaces-bar" id="spaces-bar" aria-label="Workspaces"></nav>
       </div>
+      </div>
     </div>
 
     <!-- Bottom Utility Dock (with flush S-curve Ask AI button in Prism Rail mode) -->
@@ -478,8 +480,8 @@
           id="rail-theme-btn"
           class="step-pill-btn rail-only-btn"
           type="button"
-          title="Switch Theme (Right-click to choose theme)"
-          aria-label="Switch theme"
+          title="Themes &amp; Settings — Click to open menu"
+          aria-label="Themes and settings"
         >
           <span id="rail-theme-icon" aria-hidden="true">◐</span>
         </button>
