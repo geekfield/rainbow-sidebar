@@ -81,6 +81,10 @@
   --row-pad-y: 4px;
   --row-pad-x: 8px;
   --row-radius: 8px;
+  --dash-btn-bg-top: rgba(36, 39, 46, 0.72);
+  --dash-btn-bg-bot: rgba(31, 34, 40, 0.78);
+  --dash-btn-sheen: 0.025;
+  --dash-btn-sheen-hover: 0.06;
   --ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 
   animation: prism-spin 20s linear infinite;
@@ -135,6 +139,10 @@ html[data-theme="light"] {
   --accent: #0284c7;
   --glow-opacity: 0.14;
   --border-glow-opacity: 0.55;
+  --dash-btn-bg-top: rgba(255, 255, 255, 0.88);
+  --dash-btn-bg-bot: rgba(246, 245, 241, 0.92);
+  --dash-btn-sheen: 0.025;
+  --dash-btn-sheen-hover: 0.055;
 }
 
 html[data-theme="light"] .topbar {
@@ -347,8 +355,10 @@ html[data-theme="light"] .tag-badge.protected {
     animation: none;
   }
   .prism-top-line,
+  .prism-top-line::after,
   .prism-ambient,
-  .dashboard-tab-btn {
+  .dashboard-tab-btn,
+  .dashboard-tab-btn::before {
     animation: none !important;
   }
 }
@@ -402,12 +412,36 @@ body {
   background-size: 260% 100%;
   animation: prism-drift 16s linear infinite;
   opacity: calc(var(--border-glow-opacity) + 0.25);
-  z-index: 20;
+  z-index: 25;
   pointer-events: none;
+}
+
+.prism-top-line::after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  left: -4%;
+  right: -4%;
+  height: 20px;
+  background: var(--prism-spectrum);
+  background-size: 260% 100%;
+  animation: prism-drift 16s linear infinite;
+  filter: blur(10px);
+  opacity: 0.42;
+  pointer-events: none;
+}
+
+html[data-glow="vibrant"] .prism-top-line::after {
+  height: 26px;
+  opacity: 0.62;
 }
 
 html[data-glow="off"] .prism-top-line {
   opacity: 0;
+}
+
+html[data-glow="off"] .prism-top-line::after {
+  display: none;
 }
 
 /* Shell Grid: topbar + filters + SCROLLABLE middle (minmax(0,1fr)) + AI dock + spaces bar + bottom strip */
@@ -428,7 +462,7 @@ html[data-glow="off"] .prism-top-line {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  background: var(--bg-canvas);
+  background: color-mix(in srgb, var(--bg-canvas) 84%, transparent);
   backdrop-filter: blur(18px);
   border-bottom: 1px solid var(--border-hairline);
   min-width: 0;
@@ -1142,9 +1176,10 @@ html[data-glow="off"] .organize-btn {
   display: block;
 }
 
-/* Glowing Rainbow Tab-Sized Command Dashboard Button (above Pinned Tabs) */
+/* Mellow Studio Pastel Tab-Sized Command Dashboard Button (above Pinned Tabs) */
 .dashboard-tab-btn {
   position: relative;
+  isolation: isolate;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -1154,23 +1189,27 @@ html[data-glow="off"] .organize-btn {
   margin-bottom: 8px;
   border-radius: var(--row-radius, 8px);
   border: 1px solid transparent;
-  background: linear-gradient(
-    115deg,
-    rgba(255, 255, 255, 0.045) 0%,
-    rgba(192, 132, 252, 0.11) 32%,
-    rgba(56, 189, 248, 0.11) 66%,
-    rgba(244, 114, 182, 0.09) 100%
-  );
-  background-size: 240% 100%;
-  animation: prism-drift 12s ease-in-out infinite;
-  color: var(--tx-0);
+  background:
+    linear-gradient(180deg, rgba(36, 39, 46, 0.72), rgba(31, 34, 40, 0.78)) padding-box,
+    linear-gradient(
+      90deg,
+      rgba(176, 152, 240, 0.26),
+      rgba(142, 170, 184, 0.24),
+      rgba(147, 179, 154, 0.24),
+      rgba(200, 179, 124, 0.24),
+      rgba(217, 150, 122, 0.24),
+      rgba(176, 152, 240, 0.26)
+    ) border-box;
+  background-size: 100% 100%, 260% 100%;
+  animation: prism-drift 16s linear infinite;
+  color: var(--tx-1);
   font-family: inherit;
   font-size: var(--fs-base);
-  font-weight: 560;
+  font-weight: 540;
   text-align: left;
   cursor: pointer;
-  box-shadow: 0 0 12px rgba(192, 132, 252, 0.12), 0 0 5px rgba(56, 189, 248, 0.08);
-  transition: transform 0.12s var(--ease), box-shadow 0.16s var(--ease), filter 0.16s ease;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  transition: transform 0.12s var(--ease), box-shadow 0.16s var(--ease), color 0.14s ease;
 }
 
 .dashboard-tab-btn::before {
@@ -1178,39 +1217,78 @@ html[data-glow="off"] .organize-btn {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  padding: 1.2px;
-  background: var(--prism-conic);
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
+  background: linear-gradient(90deg, #b098f0, #8eaab8, #93b39a, #c8b37c, #d9967a, #b098f0);
+  background-size: 260% 100%;
+  animation: prism-drift 16s linear infinite;
+  opacity: var(--dash-btn-sheen, 0.025);
+  z-index: -1;
   pointer-events: none;
-  opacity: calc(var(--border-glow-opacity) + 0.36);
+  transition: opacity 0.18s ease;
 }
 
 .dashboard-tab-btn:hover,
 .dashboard-tab-btn.active-dashboard {
-  box-shadow: 0 0 16px rgba(192, 132, 252, 0.24), 0 0 8px rgba(56, 189, 248, 0.18);
-  filter: brightness(1.06);
+  color: var(--tx-0);
+  transform: translateY(-0.5px);
+  box-shadow:
+    0 2px 10px rgba(0, 0, 0, 0.18),
+    0 0 8px rgba(176, 152, 240, 0.12);
+}
+
+.dashboard-tab-btn:hover::before {
+  opacity: var(--dash-btn-sheen-hover, 0.06);
+}
+
+.dashboard-tab-btn .morph-icon-dashboard {
+  opacity: 0.78;
+  filter: none;
 }
 
 .dashboard-tab-btn:hover .morph-icon-dashboard {
-  transform: scale(1.08);
-  filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.5));
+  opacity: 0.95;
+  transform: scale(1.04);
+  filter: drop-shadow(0 0 4px rgba(176, 152, 240, 0.22));
 }
 
 .dashboard-tab-btn:active {
-  transform: scale(0.992);
+  transform: translateY(0) scale(0.992);
 }
 
 .dashboard-tab-icon {
-  width: 15px;
-  height: 15px;
+  width: 13px;
+  height: 13px;
   flex-shrink: 0;
+}
+
+.dash-tab-orb {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: conic-gradient(
+    from var(--prism-angle),
+    #b098f0,
+    #8eaab8,
+    #93b39a,
+    #c8b37c,
+    #d9967a,
+    #a9a0c4,
+    #b098f0
+  );
+  opacity: 0.82;
+  box-shadow: 0 0 4px rgba(176, 152, 240, 0.22);
+  flex-shrink: 0;
+}
+
+html[data-glow="off"] .dash-tab-orb {
+  background: var(--tx-2);
+  opacity: 0.6;
+  box-shadow: none;
 }
 
 .dashboard-tab-label {
   flex: 1;
   min-width: 0;
+  font-weight: 540;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1231,31 +1309,38 @@ html[data-glow="off"] .organize-btn {
 }
 
 html[data-theme="light"] .dashboard-tab-btn {
-  background: linear-gradient(
-    115deg,
-    rgba(255, 255, 255, 0.95) 0%,
-    rgba(244, 114, 182, 0.11) 34%,
-    rgba(56, 189, 248, 0.12) 68%,
-    rgba(255, 255, 255, 0.95) 100%
-  );
-  background-size: 240% 100%;
-  color: var(--tx-0);
-  box-shadow: 0 2px 10px rgba(139, 92, 246, 0.13), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  color: var(--tx-1);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(246, 245, 241, 0.92)) padding-box,
+    linear-gradient(
+      90deg,
+      rgba(148, 120, 220, 0.28),
+      rgba(100, 145, 168, 0.26),
+      rgba(108, 152, 120, 0.26),
+      rgba(178, 150, 88, 0.26),
+      rgba(198, 124, 94, 0.26),
+      rgba(148, 120, 220, 0.28)
+    ) border-box;
+  background-size: 100% 100%, 260% 100%;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
-html[data-theme="light"] .dashboard-tab-btn::before {
-  opacity: 0.85;
+html[data-theme="light"] .dashboard-tab-btn:hover {
+  color: var(--tx-0);
+  box-shadow:
+    0 2px 10px rgba(15, 23, 42, 0.07),
+    0 0 8px rgba(148, 120, 220, 0.12);
 }
 
 html[data-theme="psychedelic"] .dashboard-tab-btn {
-  box-shadow: 0 0 18px rgba(255, 60, 172, 0.22), 0 0 8px rgba(56, 189, 248, 0.2);
+  box-shadow: 0 0 14px rgba(192, 132, 252, 0.16), 0 0 6px rgba(56, 189, 248, 0.14);
 }
 
 html[data-glow="off"] .dashboard-tab-btn {
   animation: none;
   box-shadow: none;
   background: var(--bg-tile);
-  border-color: var(--border-strong);
+  border-color: var(--border-hairline);
 }
 
 html[data-glow="off"] .dashboard-tab-btn::before {
