@@ -419,21 +419,22 @@ body {
 .prism-top-line::after {
   content: "";
   position: absolute;
-  top: -2px;
-  left: -4%;
-  right: -4%;
-  height: 20px;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
   background: var(--prism-spectrum);
   background-size: 260% 100%;
   animation: prism-drift 16s linear infinite;
-  filter: blur(10px);
-  opacity: 0.42;
+  filter: blur(3.5px);
+  opacity: 0.34;
   pointer-events: none;
 }
 
 html[data-glow="vibrant"] .prism-top-line::after {
-  height: 26px;
-  opacity: 0.62;
+  height: 6px;
+  filter: blur(4px);
+  opacity: 0.48;
 }
 
 html[data-glow="off"] .prism-top-line {
@@ -462,7 +463,7 @@ html[data-glow="off"] .prism-top-line::after {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  background: color-mix(in srgb, var(--bg-canvas) 84%, transparent);
+  background: var(--bg-canvas);
   backdrop-filter: blur(18px);
   border-bottom: 1px solid var(--border-hairline);
   min-width: 0;
