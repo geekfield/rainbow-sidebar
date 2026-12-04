@@ -130,6 +130,7 @@ const els = {
   sectionOpen: document.getElementById("section-open"),
   openTabsCount: document.getElementById("open-tabs-count"),
   openTabsList: document.getElementById("open-tabs-list"),
+  tidyTopBarBtn: document.getElementById("tidy-top-bar-btn"),
   sortTabsBtn: document.getElementById("sort-tabs-btn"),
   sectionDevices: document.getElementById("section-devices"),
   devicesCount: document.getElementById("devices-count"),
@@ -5618,6 +5619,20 @@ els.dedupBtn.addEventListener("click", async () => {
 });
 
 els.undoBtn.addEventListener("click", async () => {
+  if (state.undoKind === "tidy") {
+    const curWin = await chrome.windows.getCurrent().catch(() => null);
+    const res = await chrome.runtime.sendMessage({
+      type: "UNGROUP_TOP_BAR",
+      windowId: curWin?.id,
+    });
+    if (res?.ok) {
+      showBanner(`Ungrouped ${res.ungroupedCount || 0} tab(s).`);
+      await fetchAllData();
+    } else {
+      showBanner(res?.error || "Could not ungroup tabs.", { isError: true });
+    }
+    return;
+  }
   if (state.undoKind === "calendar") {
     const res = await chrome.runtime.sendMessage({ type: "CALENDAR_UNDO_PUSH" });
     if (res?.ok) {
@@ -6030,6 +6045,138 @@ els.refreshBtn.addEventListener("click", () => {
 els.settingsBtn.addEventListener("click", () => chrome.runtime.openOptionsPage());
 els.fontDecBtn.addEventListener("click", () => adjustFontSize(-1));
 els.fontIncBtn.addEventListener("click", () => adjustFontSize(1));
+async function runTidyTopBar(overrideMode = null) {
+  try {
+    const curWin = await chrome.windows.getCurrent().catch(() => null);
+    const msg = { type: "TIDY_TOP_BAR", windowId: curWin?.id };
+    if (overrideMode === "space" || overrideMode === "stash") {
+      msg.mode = overrideMode;
+    }
+    const res = await chrome.runtime.sendMessage(msg);
+    await fetchAllData();
+    if (!res?.ok) {
+      showBanner(res?.error || "Could not tidy top tab bar.", { isError: true });
+      return;
+    }
+    if (res.totalGroupedTabs > 0) {
+      const grpWord = res.collapsedGroups === 1 ? "collapsed group" : "collapsed groups";
+      showBanner(
+        `Tidied ${res.totalGroupedTabs} tabs into ${res.collapsedGroups} ${grpWord}.`,
+        { canUndo: true, undoKind: "tidy" }
+      );
+    } else {
+      showBanner("No tabs to tidy in this window.");
+    }
+  } catch (err) {
+    showBanner(err?.message || "Could not tidy top tab bar.", { isError: true });
+  }
+}
+
+async function runUngroupTopBar() {
+  try {
+    const curWin = await chrome.windows.getCurrent().catch(() => null);
+    const res = await chrome.runtime.sendMessage({
+      type: "UNGROUP_TOP_BAR",
+      windowId: curWin?.id,
+    });
+    await fetchAllData();
+    if (!res?.ok) {
+      showBanner(res?.error || "Could not ungroup tabs.", { isError: true });
+      return;
+    }
+    showBanner(
+      res.ungroupedCount > 0
+        ? `Ungrouped ${res.ungroupedCount} tab(s).`
+        : "No tab groups in this window."
+    );
+  } catch (err) {
+    showBanner(err?.message || "Could not ungroup tabs.", { isError: true });
+  }
+}
+
+function openTidyTopBarContextMenu(clientX, clientY) {
+  closeTabContextMenu();
+
+  const menu = document.createElement("div");
+  menu.className = "arc-context-menu";
+  menu.dataset.menuKind = "tidy-top-bar";
+  menu.setAttribute("role", "menu");
+
+  const curMode = state.settings.topBarGroupMode || "space";
+  const autoCollapse = Boolean(state.settings.autoCollapseTopBarGroups);
+
+  const spaceItem = document.createElement("button");
+  spaceItem.type = "button";
+  spaceItem.className = "arc-ctx-item";
+  spaceItem.textContent = `◫ Group by Space${curMode === "space" ? " ✓" : ""}`;
+  spaceItem.addEventListener("click", async () => {
+    closeTabContextMenu();
+    state.settings.topBarGroupMode = "space";
+    await saveSettings({ topBarGroupMode: "space" });
+    await runTidyTopBar("space");
+  });
+  menu.appendChild(spaceItem);
+
+  const stashItem = document.createElement("button");
+  stashItem.type = "button";
+  stashItem.className = "arc-ctx-item";
+  stashItem.textContent = `📦 Single Collapsed Stash${curMode === "stash" ? " ✓" : ""}`;
+  stashItem.addEventListener("click", async () => {
+    closeTabContextMenu();
+    state.settings.topBarGroupMode = "stash";
+    await saveSettings({ topBarGroupMode: "stash" });
+    await runTidyTopBar("stash");
+  });
+  menu.appendChild(stashItem);
+
+  const sep = document.createElement("div");
+  sep.className = "arc-ctx-sep";
+  menu.appendChild(sep);
+
+  const autoItem = document.createElement("button");
+  autoItem.type = "button";
+  autoItem.className = "arc-ctx-item";
+  autoItem.textContent = `Auto-collapse on tab switch${autoCollapse ? " ✓" : ""}`;
+  autoItem.addEventListener("click", async () => {
+    closeTabContextMenu();
+    const next = !autoCollapse;
+    state.settings.autoCollapseTopBarGroups = next;
+    await saveSettings({ autoCollapseTopBarGroups: next });
+    showBanner(
+      next
+        ? "Auto-collapse on tab switch enabled."
+        : "Auto-collapse on tab switch disabled."
+    );
+  });
+  menu.appendChild(autoItem);
+
+  const ungroupItem = document.createElement("button");
+  ungroupItem.type = "button";
+  ungroupItem.className = "arc-ctx-item";
+  ungroupItem.textContent = "↩ Ungroup all tabs in window";
+  ungroupItem.addEventListener("click", async () => {
+    closeTabContextMenu();
+    await runUngroupTopBar();
+  });
+  menu.appendChild(ungroupItem);
+
+  menu.addEventListener("click", (e) => e.stopPropagation());
+  document.body.appendChild(menu);
+  const rect = menu.getBoundingClientRect();
+  menu.style.left = `${Math.min(Math.max(6, clientX), Math.max(6, window.innerWidth - rect.width - 8))}px`;
+  menu.style.top = `${Math.min(Math.max(6, clientY), Math.max(6, window.innerHeight - rect.height - 8))}px`;
+  activeContextMenuEl = menu;
+}
+
+els.tidyTopBarBtn?.addEventListener("click", () => {
+  runTidyTopBar();
+});
+els.tidyTopBarBtn?.addEventListener("contextmenu", (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  openTidyTopBarContextMenu(e.clientX, e.clientY);
+});
+
 els.sortTabsBtn.addEventListener("click", () => {
   const order = ["newest", "frequent", "oldest", "order"];
   const nextIdx = (order.indexOf(state.sortMode) + 1) % order.length;

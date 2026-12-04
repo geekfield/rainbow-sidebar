@@ -214,6 +214,28 @@
           </div>
         </div>
 
+        <div class="divider"></div>
+
+        <div class="field">
+          <label>Tidy Top Bar grouping mode</label>
+          <p class="hint">How the Tidy button organizes Chrome's top tab bar into collapsed Tab Groups.</p>
+          <div class="seg-group" id="top-bar-group-mode-group">
+            <button type="button" class="seg-btn" data-top-bar-mode="space">By Space</button>
+            <button type="button" class="seg-btn" data-top-bar-mode="stash">Single Stash</button>
+          </div>
+        </div>
+
+        <div class="field toggle-field">
+          <div>
+            <label for="auto-collapse-top-bar-groups">Auto-collapse other Chrome tab groups when switching tabs</label>
+            <p class="hint">Automatically collapses inactive Chrome Tab Groups in the current window and expands the active tab's group.</p>
+          </div>
+          <label class="switch">
+            <input id="auto-collapse-top-bar-groups" type="checkbox" />
+            <span class="slider"></span>
+          </label>
+        </div>
+
         <div class="preview-shell">
           <div class="preview-label">Live Sidebar Preview</div>
           <div class="font-preview" id="font-preview">

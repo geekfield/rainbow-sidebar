@@ -17,6 +17,7 @@ import {
   isUrlProtected,
   normalizeUrlForDedup,
   parseAiCategoryAssignments,
+  planTopBarTabGroups,
   reorderPinnedList,
   reorderSpaceList,
   resolveFolderSpaceId,
@@ -590,4 +591,102 @@ test("renderSafeMarkdown escapes untrusted HTML while formatting code, lists, he
     /<a href="https:\/\/developer\.chrome\.com\/docs\/extensions" target="_blank" rel="noopener noreferrer">Docs<\/a>/
   );
   assert.match(html, /<pre><code>const x = &#39;&lt;unsafe&gt;&#39;;<\/code><\/pre>/);
+});
+
+test("planTopBarTabGroups groups tabs by Space in space mode, collapses inactive groups, and unwraps suspended tabs", () => {
+  const tabs = [
+    { id: 1, url: "https://mail.google.com/mail/u/0/#inbox", title: "Gmail", pinned: false },
+    { id: 2, url: "https://github.com/openai/codex", title: "GitHub", pinned: false },
+    {
+      id: 3,
+      url: "chrome-extension://fiabciakcmgepblmdkmemdbbkilneeeh/park.html?url=https%3A%2F%2Fclaude.ai%2Fchat%2F1",
+      title: "Suspended Claude",
+      pinned: false,
+    },
+    { id: 4, url: "https://www.ableton.com/en/live/", title: "Ableton", pinned: false },
+    { id: 5, url: "https://www.amazon.com/dp/B000123456", title: "Amazon", pinned: false },
+    // Ignored tabs: pinned, internal chrome://, about:blank, missing id
+    { id: 6, url: "https://calendar.google.com", title: "Pinned Cal", pinned: true },
+    { id: 7, url: "chrome://extensions", title: "Extensions", pinned: false },
+    { id: 8, url: "about:blank", title: "Blank", pinned: false },
+    { url: "https://github.com/no-id", title: "No ID", pinned: false },
+  ];
+
+  const plan = planTopBarTabGroups({
+    tabs,
+    activeTabId: 2,
+    mode: "space",
+  });
+
+  assert.equal(plan.totalGroupedTabs, 5);
+  assert.equal(plan.collapsedGroups, 3);
+  assert.deepEqual(plan.groups, [
+    { key: "work", title: "Work", color: "blue", tabIds: [1], collapsed: true },
+    { key: "dev", title: "Dev", color: "cyan", tabIds: [2, 3], collapsed: false },
+    { key: "creative", title: "Creative", color: "pink", tabIds: [4], collapsed: true },
+    { key: "personal", title: "Personal", color: "green", tabIds: [5], collapsed: true },
+  ]);
+
+  // Fallback to "Other" ("grey") when a Space is not present in provided spaces list
+  const fallbackPlan = planTopBarTabGroups({
+    tabs: [{ id: 10, url: "https://github.com/a", title: "GH", pinned: false }],
+    activeTabId: 99,
+    mode: "space",
+    spaces: [{ id: "all", name: "All", folders: [] }],
+  });
+  assert.deepEqual(fallbackPlan, {
+    groups: [{ key: "other", title: "Other", color: "grey", tabIds: [10], collapsed: true }],
+    totalGroupedTabs: 1,
+    collapsedGroups: 1,
+  });
+});
+
+test("planTopBarTabGroups groups all non-active eligible tabs into a single collapsed Tabs pill in stash mode", () => {
+  const tabs = [
+    { id: 1, url: "https://mail.google.com", title: "Gmail", pinned: false },
+    { id: 2, url: "https://github.com/a", title: "Active Tab", pinned: false },
+    { id: 3, url: "https://www.youtube.com/watch?v=1", title: "YouTube", pinned: false },
+    { id: 4, url: "https://calendar.google.com", title: "Pinned", pinned: true },
+    { id: 5, url: "chrome://settings", title: "Settings", pinned: false },
+  ];
+
+  const plan = planTopBarTabGroups({
+    tabs,
+    activeTabId: 2,
+    mode: "stash",
+  });
+
+  assert.deepEqual(plan, {
+    groups: [
+      {
+        key: "stash",
+        title: "Tabs",
+        color: "grey",
+        tabIds: [1, 3],
+        collapsed: true,
+      },
+    ],
+    totalGroupedTabs: 2,
+    collapsedGroups: 1,
+  });
+
+  // Only active/pinned/internal tabs -> empty plan
+  const emptyPlan = planTopBarTabGroups({
+    tabs: [tabs[1], tabs[3], tabs[4]],
+    activeTabId: 2,
+    mode: "stash",
+  });
+  assert.deepEqual(emptyPlan, { groups: [], totalGroupedTabs: 0, collapsedGroups: 0 });
+});
+
+test("normalizeSettings validates topBarGroupMode and autoCollapseTopBarGroups", () => {
+  assert.equal(normalizeSettings({}).topBarGroupMode, "space");
+  assert.equal(normalizeSettings({ topBarGroupMode: "stash" }).topBarGroupMode, "stash");
+  assert.equal(normalizeSettings({ topBarGroupMode: "space" }).topBarGroupMode, "space");
+  assert.equal(normalizeSettings({ topBarGroupMode: "invalid" }).topBarGroupMode, "space");
+
+  assert.equal(normalizeSettings({}).autoCollapseTopBarGroups, false);
+  assert.equal(normalizeSettings({ autoCollapseTopBarGroups: true }).autoCollapseTopBarGroups, true);
+  assert.equal(normalizeSettings({ autoCollapseTopBarGroups: false }).autoCollapseTopBarGroups, false);
+  assert.equal(normalizeSettings({ autoCollapseTopBarGroups: "yes" }).autoCollapseTopBarGroups, false);
 });

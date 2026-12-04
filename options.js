@@ -19,6 +19,7 @@ const els = {
   skipAudible: document.getElementById("skip-audible"),
   focusExisting: document.getElementById("focus-existing"),
   aiCategorize: document.getElementById("ai-categorize"),
+  autoCollapseTopBarGroups: document.getElementById("auto-collapse-top-bar-groups"),
   rootFolderName: document.getElementById("root-folder-name"),
   sidebarFontSize: document.getElementById("sidebar-font-size"),
   fontSizeReadout: document.getElementById("font-size-readout"),
@@ -142,6 +143,9 @@ function updateSegmentedControls() {
   });
   document.querySelectorAll("#glow-group .seg-btn").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.glow === draft.glowMode);
+  });
+  document.querySelectorAll("#top-bar-group-mode-group .seg-btn").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.topBarMode === (draft.topBarGroupMode || "space"));
   });
   document.documentElement.dataset.glow = draft.glowMode;
   applyOptionsTheme(draft.themeMode || "auto");
@@ -390,6 +394,9 @@ function applyDraftToForm() {
   els.skipAudible.checked = Boolean(draft.skipAudible);
   els.focusExisting.checked = Boolean(draft.focusExistingTab);
   els.aiCategorize.checked = Boolean(draft.aiCategorizeEnabled);
+  if (els.autoCollapseTopBarGroups) {
+    els.autoCollapseTopBarGroups.checked = Boolean(draft.autoCollapseTopBarGroups);
+  }
   els.rootFolderName.value = draft.rootFolderName;
   els.sidebarFontSize.value = String(draft.sidebarFontSize);
   const delaySec = draft.tabPromoteDelaySeconds ?? DEFAULT_SETTINGS.tabPromoteDelaySeconds;
@@ -455,6 +462,8 @@ async function persistForm() {
       glowMode: draft.glowMode,
       themeMode: draft.themeMode || "auto",
       sidebarLayout: draft.sidebarLayout || "rail",
+      topBarGroupMode: draft.topBarGroupMode || "space",
+      autoCollapseTopBarGroups: Boolean(els.autoCollapseTopBarGroups?.checked),
       protectedDomains: draft.protectedDomains,
       customRules: draft.customRules,
       hiddenSpaces: draft.hiddenSpaces,
@@ -562,6 +571,13 @@ document.querySelectorAll("#glow-group .seg-btn").forEach((btn) => {
   });
 });
 
+document.querySelectorAll("#top-bar-group-mode-group .seg-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    draft.topBarGroupMode = btn.dataset.topBarMode;
+    updateSegmentedControls();
+  });
+});
+
 els.sidebarFontSize.addEventListener("input", () => {
   draft.sidebarFontSize = Number(els.sidebarFontSize.value);
   updateFontPreview(draft.sidebarFontSize);
@@ -630,6 +646,8 @@ els.exportBtn.addEventListener("click", () => {
     skipPinned: els.skipPinned.checked,
     skipAudible: els.skipAudible.checked,
     focusExistingTab: els.focusExisting.checked,
+    topBarGroupMode: draft.topBarGroupMode || "space",
+    autoCollapseTopBarGroups: Boolean(els.autoCollapseTopBarGroups?.checked),
     tabPromoteDelaySeconds: promoteCustomActive
       ? readCustomPromoteSeconds()
       : draft.tabPromoteDelaySeconds,

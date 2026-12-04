@@ -1,5 +1,6 @@
 import {
   ALARM_NAME,
+  DEFAULT_SPACES,
   PINNED_BOOKMARK_FOLDER_NAME,
   STORAGE_KEYS,
   TODO_BOOKMARK_FOLDER_NAME,
@@ -15,6 +16,7 @@ import {
   isArchivableUrl,
   normalizeUrlForDedup,
   parseAiCategoryAssignments,
+  planTopBarTabGroups,
   resolveLastAccessed,
   unwrapTab,
   unwrapTabUrl,
@@ -844,6 +846,154 @@ async function undoLastAction() {
   return { restoredTabs, removedBookmarks };
 }
 
+async function resolveTargetWindowId(windowId) {
+  if (typeof windowId === "number") return windowId;
+  try {
+    const win = await chrome.windows.getLastFocused({ windowTypes: ["normal"] });
+    if (typeof win?.id === "number") return win.id;
+  } catch {
+    // Fallback below
+  }
+  const wins = await chrome.windows.getAll({ windowTypes: ["normal"] }).catch(() => []);
+  return typeof wins[0]?.id === "number" ? wins[0].id : undefined;
+}
+
+/**
+ * Tidy Chrome's top tab bar into collapsed Tab Groups ("space" or "stash" mode).
+ */
+async function tidyTopBarGroups({ windowId, mode } = {}) {
+  if (!chrome.tabs?.group || !chrome.tabGroups?.update) {
+    return { ok: false, error: "Chrome Tab Groups API unavailable." };
+  }
+  const targetWindowId = await resolveTargetWindowId(windowId);
+  if (targetWindowId === undefined) {
+    return { ok: false, error: "No browser window found." };
+  }
+
+  const [tabs, settings, existingGroups] = await Promise.all([
+    chrome.tabs.query({ windowId: targetWindowId }),
+    getSettings(),
+    chrome.tabGroups?.query
+      ? chrome.tabGroups.query({ windowId: targetWindowId }).catch(() => [])
+      : Promise.resolve([]),
+  ]);
+
+  const activeTab = tabs.find((t) => t.active);
+  const activeTabId = typeof activeTab?.id === "number" ? activeTab.id : null;
+  const effectiveMode =
+    mode === "stash" || mode === "space" ? mode : settings.topBarGroupMode || "space";
+
+  const plan = planTopBarTabGroups({
+    tabs,
+    activeTabId,
+    mode: effectiveMode,
+    spaces: DEFAULT_SPACES,
+    settings,
+  });
+
+  if (
+    effectiveMode === "stash" &&
+    activeTabId !== null &&
+    typeof activeTab?.groupId === "number" &&
+    activeTab.groupId >= 0
+  ) {
+    await chrome.tabs.ungroup(activeTabId).catch(() => {});
+  }
+
+  const existingByTitle = new Map();
+  for (const grp of existingGroups || []) {
+    const key = String(grp.title || "").trim().toLowerCase();
+    if (key && !existingByTitle.has(key)) {
+      existingByTitle.set(key, grp);
+    }
+  }
+  const usedGroupIds = new Set();
+
+  for (const planned of plan.groups) {
+    if (!planned.tabIds.length) continue;
+    const titleKey = String(planned.title || "").trim().toLowerCase();
+    const reusable = existingByTitle.get(titleKey);
+    let groupId = null;
+    if (reusable && !usedGroupIds.has(reusable.id)) {
+      groupId = await chrome.tabs
+        .group({
+          tabIds: planned.tabIds,
+          groupId: reusable.id,
+        })
+        .catch(() => null);
+      if (typeof groupId === "number") {
+        usedGroupIds.add(reusable.id);
+      }
+    }
+    if (typeof groupId !== "number") {
+      groupId = await chrome.tabs
+        .group({
+          tabIds: planned.tabIds,
+          createProperties: { windowId: targetWindowId },
+        })
+        .catch(() => null);
+    }
+    if (typeof groupId !== "number") continue;
+    usedGroupIds.add(groupId);
+    await chrome.tabGroups
+      .update(groupId, {
+        title: planned.title,
+        color: planned.color,
+        collapsed: planned.collapsed,
+      })
+      .catch(() => {});
+  }
+
+  return {
+    ok: true,
+    mode: effectiveMode,
+    groupCount: plan.groups.length,
+    totalGroupedTabs: plan.totalGroupedTabs,
+    collapsedGroups: plan.collapsedGroups,
+  };
+}
+
+/**
+ * Ungroup all grouped tabs in the target window.
+ */
+async function ungroupTopBar({ windowId } = {}) {
+  const targetWindowId = await resolveTargetWindowId(windowId);
+  if (targetWindowId === undefined) {
+    return { ok: false, error: "No browser window found." };
+  }
+  const tabs = await chrome.tabs.query({ windowId: targetWindowId });
+  const groupedIds = tabs
+    .filter((t) => typeof t.id === "number" && typeof t.groupId === "number" && t.groupId >= 0)
+    .map((t) => t.id);
+
+  if (groupedIds.length > 0 && chrome.tabs?.ungroup) {
+    await chrome.tabs.ungroup(groupedIds).catch(() => {});
+  }
+  return { ok: true, ungroupedCount: groupedIds.length };
+}
+
+/**
+ * When autoCollapseTopBarGroups is enabled, collapse every Chrome Tab Group in windowId
+ * except the active tab's group (and expand the active tab's group if collapsed).
+ */
+async function autoCollapseInactiveGroups(windowId, activeTab, settings = null) {
+  if (!chrome.tabGroups?.query || !chrome.tabGroups?.update) return;
+  const s = settings || (await getSettings());
+  if (!s.autoCollapseTopBarGroups) return;
+  const groups = await chrome.tabGroups.query({ windowId }).catch(() => []);
+  if (!groups.length) return;
+  const activeGroupId = typeof activeTab?.groupId === "number" ? activeTab.groupId : -1;
+  for (const group of groups) {
+    if (group.id === activeGroupId) {
+      if (group.collapsed) {
+        await chrome.tabGroups.update(group.id, { collapsed: false }).catch(() => {});
+      }
+    } else if (!group.collapsed) {
+      await chrome.tabGroups.update(group.id, { collapsed: true }).catch(() => {});
+    }
+  }
+}
+
 async function askGemini({ prompt, pageContext }) {
   const [settings, secrets] = await Promise.all([getSettings(), getLocalSecrets()]);
   const fullPrompt = pageContext?.url
@@ -1371,6 +1521,10 @@ chrome.tabs.onActivated.addListener(async ({ tabId, windowId }) => {
   const settings = await getSettings();
   if (activeDwellByWindow.get(windowId) !== pendingEntry) return;
 
+  if (tab) {
+    autoCollapseInactiveGroups(windowId, tab, settings).catch(() => {});
+  }
+
   const delaySec = settings.tabPromoteDelaySeconds ?? 15;
   if (delaySec < 0) {
     activeDwellByWindow.delete(windowId);
@@ -1556,6 +1710,19 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         case "UNDO_LAST": {
           const res = await undoLastAction();
           sendResponse({ ok: true, ...res });
+          break;
+        }
+        case "TIDY_TOP_BAR": {
+          const res = await tidyTopBarGroups({
+            windowId: message.windowId,
+            mode: message.mode,
+          });
+          sendResponse(res);
+          break;
+        }
+        case "UNGROUP_TOP_BAR": {
+          const res = await ungroupTopBar({ windowId: message.windowId });
+          sendResponse(res);
           break;
         }
         case "GET_TAB_PREVIEW": {
