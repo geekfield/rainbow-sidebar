@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en" data-glow="subtle">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rainbow Sidebar — Settings</title>
+  <link rel="stylesheet" href="options.css" />
+</head>
+<body>
+  <div class="prism-ambient" aria-hidden="true"></div>
+  <div class="prism-top-line" aria-hidden="true"></div>
+
+  <div class="container">
+    <header class="page-header">
+      <div class="title-group">
+        <span class="brand-orb" aria-hidden="true"></span>
+        <div>
+          <h1>Rainbow Sidebar Settings</h1>
+          <p class="subtitle">Synced automatically across your signed-in Chrome browsers.</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="export-btn" class="btn-ghost" type="button" title="Download settings JSON">Export</button>
+        <button id="import-btn" class="btn-ghost" type="button" title="Import settings JSON">Import</button>
+        <input id="import-file" type="file" accept="application/json" class="hidden" />
+        <button id="reset-btn" class="btn-secondary" type="button">Reset</button>
+        <button id="save-btn" class="btn-prism" type="button">
+          <span class="btn-prism-inner">Save Settings</span>
+        </button>
+      </div>
+    </header>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <main class="grid">
+      <!-- Workspaces & Profiles -->
+      <section class="card full-width" id="workspaces-settings-card">
+        <div class="label-row">
+          <h2>Workspaces &amp; Profiles</h2>
+          <button id="reset-workspaces-btn" class="btn-ghost" type="button" title="Restore default workspace names and show all">Reset Workspaces</button>
+        </div>
+        <p class="hint">Show, hide, or rename your workspaces across Rainbow Sidebar and the New Tab Command Dashboard. Tip: you can also <strong>right-click any workspace pill</strong> in the Sidebar or Dashboard to rename it on the fly.</p>
+        <div id="workspaces-config-list" class="workspaces-config-list"></div>
+      </section>
+
+      <!-- Auto-Organize Engine -->
+      <section class="card">
+        <h2>Auto-Organize Engine</h2>
+
+        <div class="field">
+          <label for="idle-days">Idle threshold</label>
+          <p class="hint">Tabs left untouched for this many days are organized into synced folders.</p>
+          <div class="preset-row">
+            <button type="button" class="preset-chip" data-days="1">1d</button>
+            <button type="button" class="preset-chip" data-days="3">3d</button>
+            <button type="button" class="preset-chip" data-days="7">7d</button>
+            <button type="button" class="preset-chip" data-days="14">14d</button>
+            <div class="input-inline">
+              <input id="idle-days" type="number" min="0.1" max="365" step="0.5" value="3" />
+              <span class="unit">days</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="sweep-interval">Background sweep frequency</label>
+          <p class="hint">How often Rainbow Sidebar checks for stale tabs in the background.</p>
+          <div class="seg-group" id="sweep-interval-group">
+            <button type="button" class="seg-btn" data-minutes="15">15 min</button>
+            <button type="button" class="seg-btn" data-minutes="30">30 min</button>
+            <button type="button" class="seg-btn" data-minutes="60">1 hr</button>
+            <button type="button" class="seg-btn" data-minutes="120">2 hr</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="root-folder-name">Synced root bookmark folder</label>
+          <p class="hint">Stored under Chrome's synced bookmarks (e.g. <code>Rainbow Sidebar/Dev &amp; Code</code>).</p>
+          <input id="root-folder-name" type="text" placeholder="Rainbow Sidebar" />
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="field toggle-field">
+          <div>
+            <label for="auto-close">Close archived tabs automatically (disabled)</label>
+            <p class="hint">Always off — Organize Tabs files tabs into folders/archive and never closes your open tabs.</p>
+          </div>
+          <label class="switch">
+            <input id="auto-close" type="checkbox" disabled />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="field toggle-field">
+          <div>
+            <label for="skip-pinned">Protect pinned tabs</label>
+            <p class="hint">Never auto-archive tabs pinned to your Arc Favorites dock.</p>
+          </div>
+          <label class="switch">
+            <input id="skip-pinned" type="checkbox" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="field toggle-field">
+          <div>
+            <label for="skip-audible">Protect audio-playing tabs</label>
+            <p class="hint">Never auto-archive tabs currently playing music, podcasts, or calls.</p>
+          </div>
+          <label class="switch">
+            <input id="skip-audible" type="checkbox" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="field toggle-field">
+          <div>
+            <label for="focus-existing">Jump to already-open tabs</label>
+            <p class="hint">Clicking a saved bookmark switches to it if already open instead of duplicating.</p>
+          </div>
+          <label class="switch">
+            <input id="focus-existing" type="checkbox" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="field toggle-field">
+          <div>
+            <label for="ai-categorize">Smart AI Categorization (Gemini)</label>
+            <p class="hint">Ambiguous tabs are optionally grouped into folders using your Gemini API key (<code>chrome.storage.local</code>).</p>
+          </div>
+          <label class="switch">
+            <input id="ai-categorize" type="checkbox" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+      </section>
+
+      <!-- Sidebar Appearance -->
+      <section class="card">
+        <h2>Sidebar Style &amp; Ergonomics</h2>
+
+        <div class="field">
+          <div class="label-row">
+            <label for="sidebar-font-size">Side Panel font size</label>
+            <span id="font-size-readout" class="badge">14px</span>
+          </div>
+          <p class="hint">Scales every title, folder, and badge cleanly (also live in the sidebar dock via <code>A-</code> / <code>A+</code>).</p>
+          <input id="sidebar-font-size" type="range" min="11" max="24" step="1" value="14" />
+        </div>
+
+        <div class="field">
+          <label>Row density</label>
+          <p class="hint">Slim fits ~15 tabs at once (Arc-style single-line). Comfortable wraps long titles up to 2 lines.</p>
+          <div class="seg-group" id="density-group">
+            <button type="button" class="seg-btn" data-density="slim">Slim (Arc)</button>
+            <button type="button" class="seg-btn" data-density="compact">Compact</button>
+            <button type="button" class="seg-btn" data-density="comfortable">2-Line</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Theme</label>
+          <p class="hint">Syncs across Rainbow Sidebar, Command Dashboard, and Settings.</p>
+          <div class="seg-group" id="theme-group" style="flex-wrap: wrap;">
+            <button type="button" class="seg-btn" data-theme="auto">◐ Auto</button>
+            <button type="button" class="seg-btn" data-theme="dark">☾ Dark</button>
+            <button type="button" class="seg-btn" data-theme="light">☀ Light</button>
+            <button type="button" class="seg-btn" data-theme="psychedelic">✦ Psychedelic</button>
+            <button type="button" class="seg-btn" data-theme="midnight">◈ Midnight</button>
+            <button type="button" class="seg-btn" data-theme="sunset">☀ Sunset</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>DAW rainbow ambient glow</label>
+          <p class="hint">Slow-moving iridescent highlights along the sidebar rim, active tab, and action button.</p>
+          <div class="seg-group" id="glow-group">
+            <button type="button" class="seg-btn" data-glow="subtle">Subtle</button>
+            <button type="button" class="seg-btn" data-glow="vibrant">Vibrant</button>
+            <button type="button" class="seg-btn" data-glow="off">Off</button>
+          </div>
+        </div>
+
+        <div class="preview-shell">
+          <div class="preview-label">Live Sidebar Preview</div>
+          <div class="font-preview" id="font-preview">
+            <div class="preview-row active-preview">
+              <span class="preview-glyph">A</span>
+              <div class="preview-content">
+                <div class="preview-title">Ableton Live 12 — Routing, Sidechain &amp; Mastering Reference Guide</div>
+                <div class="preview-meta">
+                  <span>ableton.com</span>
+                  <span class="preview-pill">Active</span>
+                </div>
+              </div>
+            </div>
+            <div class="preview-row">
+              <span class="preview-glyph">G</span>
+              <div class="preview-content">
+                <div class="preview-title">Chrome Extensions Side Panel API &amp; Manifest V3 Documentation</div>
+                <div class="preview-meta">
+                  <span>developer.chrome.com</span>
+                  <span class="preview-pill stale">4d</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Google Calendar (±12h Sidebar & +1d Push) -->
+      <section class="card full-width" id="calendar-settings-card">
+        <h2>Google Calendar (±12h Events &amp; +1d Push)</h2>
+        <p class="hint">Shows a slim strip of past, live, and upcoming events within ±12 hours at the very top of the sidebar, with 1-click <code>+1d</code> buttons that move events to tomorrow at the same time in Google Calendar.</p>
+        <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));">
+          <div class="field">
+            <label for="google-client-id">Google OAuth Client ID (Web application)</label>
+            <p class="hint">Create in Google Cloud Console → Enable <strong>Google Calendar API</strong> → Credentials → OAuth Client ID (Web app) → add the Redirect URI shown on the right.</p>
+            <input id="google-client-id" type="text" placeholder="1234567890-xxxx.apps.googleusercontent.com" autocomplete="off" />
+          </div>
+          <div class="field">
+            <label for="google-redirect-uri">Extension Redirect URI (paste into Google Cloud Console)</label>
+            <p class="hint">Add this exact URL under <em>Authorized redirect URIs</em> for your OAuth Client ID.</p>
+            <div class="inline-form">
+              <input id="google-redirect-uri" type="text" readonly />
+              <button id="copy-redirect-btn" type="button" class="btn-secondary">Copy</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="cal-window-hours">Event time window (± hours)</label>
+            <p class="hint">Shows events from N hours ago through N hours from now (default: 12).</p>
+            <div class="input-inline">
+              <input id="cal-window-hours" type="number" min="1" max="24" step="1" value="12" />
+              <span class="unit">hours (±)</span>
+            </div>
+          </div>
+          <div class="field">
+            <label>Connection</label>
+            <p class="hint">Save your Client ID first, then click Connect to sign in with Google.</p>
+            <div class="inline-form">
+              <button id="cal-connect-btn" type="button" class="btn-secondary">Connect Google Calendar</button>
+              <button id="cal-disconnect-btn" type="button" class="btn-ghost">Disconnect</button>
+              <span id="cal-status-readout" class="test-result">Not connected</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Ask Gemini & Dashboard Personalization -->
+      <section class="card full-width">
+        <h2>Ask Gemini &amp; Dashboard</h2>
+        <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));">
+          <div class="field">
+            <label for="gemini-api-key">Gemini API Key (optional, stored locally only)</label>
+            <p class="hint">Enables inline Gemini replies inside the sidebar &amp; New Tab dashboard. Stored only on this device (never synced).</p>
+            <input id="gemini-api-key" type="password" placeholder="AIza... (optional — get a free key at aistudio.google.com)" autocomplete="off" />
+          </div>
+          <div class="field">
+            <label for="gemini-model">Gemini Model</label>
+            <p class="hint">Model used for inline Ask Gemini chat &amp; smart tab categorization.</p>
+            <input id="gemini-model" type="text" placeholder="gemini-flash-lite-latest" />
+          </div>
+          <div class="field">
+            <label for="display-name">Dashboard Greeting Name (optional)</label>
+            <p class="hint">Shown in the New Tab dashboard greeting (e.g. "Good morning, Alex").</p>
+            <input id="display-name" type="text" placeholder="Optional" maxlength="40" />
+          </div>
+          <div class="field">
+            <label for="weather-city">Weather City (optional)</label>
+            <p class="hint">City for live Open-Meteo weather on New Tab (e.g. <code>Seattle</code>, <code>London</code>, <code>Tokyo</code>). Leave blank for browser geolocation.</p>
+            <input id="weather-city" type="text" placeholder="Auto-locate (or e.g. Seattle)" maxlength="60" />
+          </div>
+        </div>
+      </section>
+
+      <!-- Protected / Never Auto-Archive Domains -->
+      <section class="card full-width">
+        <h2>Never Auto-Archive (Protected Domains)</h2>
+        <p class="hint">Tabs matching these domains stay open forever even if unpinned and idle past your threshold (e.g. <code>mail.google.com</code>, <code>calendar.google.com</code>, <code>linear.app</code>).</p>
+
+        <form id="add-protected-form" class="inline-form">
+          <input
+            id="protected-domain-input"
+            type="text"
+            placeholder="Domain to protect (e.g. mail.google.com)"
+            autocomplete="off"
+            required
+          />
+          <button type="submit" class="btn-secondary">Add Protected Domain</button>
+        </form>
+
+        <div id="protected-list" class="chips-wrap"></div>
+      </section>
+
+      <!-- Custom Domain / Keyword Rules -->
+      <section class="card full-width">
+        <h2>Custom Domain &rarr; Folder Rules</h2>
+        <p class="hint">Custom rules run <strong>top-to-bottom before</strong> built-in categories. Match a domain (<code>ableton.com</code>, <code>*.github.io</code>), host + path (<code>docs.google.com/spreadsheets</code>), or keyword (<code>podcast</code>).</p>
+
+        <form id="add-rule-form" class="rule-form">
+          <input
+            id="rule-pattern"
+            type="text"
+            placeholder="Domain, path, or keyword (e.g. ableton.com)"
+            autocomplete="off"
+            required
+          />
+          <input
+            id="rule-category"
+            type="text"
+            list="category-suggestions"
+            placeholder="Folder name (e.g. Music & Audio)"
+            autocomplete="off"
+            required
+          />
+          <datalist id="category-suggestions"></datalist>
+          <button type="submit" class="btn-secondary">Add Rule</button>
+        </form>
+
+        <div id="rules-list" class="rules-list"></div>
+
+        <div class="rule-tester">
+          <label for="test-url">Test any URL live</label>
+          <div class="tester-row">
+            <input
+              id="test-url"
+              type="text"
+              placeholder="Paste a URL (e.g. https://www.ableton.com/en/live/)"
+              autocomplete="off"
+            />
+            <span id="test-result" class="test-result">Enter a URL to preview destination</span>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="options.js"></script>
+</body>
+</html>

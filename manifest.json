@@ -1,0 +1,67 @@
+{
+  "manifest_version": 3,
+  "name": "Rainbow Sidebar",
+  "version": "1.0.0",
+  "description": "Free, open-source Arc-inspired Chrome Side Panel with synced Pinned Favorites, To-Do tabs, Spaces, recency-sorted folders, unified cross-device open tabs, Google Calendar, Ask Gemini, and a customizable Command Dashboard.",
+  "minimum_chrome_version": "121",
+  "permissions": [
+    "tabs",
+    "tabGroups",
+    "bookmarks",
+    "alarms",
+    "storage",
+    "sidePanel",
+    "sessions",
+    "identity",
+    "scripting"
+  ],
+  "host_permissions": [
+    "<all_urls>",
+    "https://generativelanguage.googleapis.com/*",
+    "https://www.googleapis.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content/tab-preview-overlay.js"],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "chrome_url_overrides": {
+    "newtab": "home.html"
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+S",
+        "mac": "Alt+S"
+      },
+      "description": "Toggle Rainbow Sidebar"
+    }
+  },
+  "action": {
+    "default_title": "Open Rainbow Sidebar",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

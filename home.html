@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rainbow Sidebar · Command Dashboard</title>
+  <link rel="stylesheet" href="home.css" />
+</head>
+<body>
+  <div class="ambient-glow ambient-glow-1" aria-hidden="true"></div>
+  <div class="ambient-glow ambient-glow-2" aria-hidden="true"></div>
+  <div class="prism-bar" aria-hidden="true"></div>
+
+  <main class="dash-shell">
+    <!-- Top Studio Header + Merged Draggable Workspace Bar Under Greeting -->
+    <header class="dash-topbar">
+      <div class="dash-topbar-main">
+        <div class="hero-left">
+          <div class="greeting-row">
+            <span class="prism-dot" aria-hidden="true"></span>
+            <h1 id="greeting-title">Good morning</h1>
+          </div>
+          <div class="meta-row">
+            <span id="date-label">—</span>
+            <span class="sep">·</span>
+            <span id="clock-label" class="mono-num">--:--</span>
+            <span class="sep">·</span>
+            <span class="day-meter-wrap" title="Progress through today">
+              <span class="day-meter-track"><span id="day-meter-fill" class="day-meter-fill"></span></span>
+              <span id="day-meter-pct" class="mono-num">--%</span>
+            </span>
+          </div>
+        </div>
+
+        <nav class="quick-links" aria-label="Quick launch">
+          <button id="cmd-palette-btn" class="ql-pill ql-btn ql-cmd" type="button" title="Universal Command Palette (⌘K or /)">
+            <span>⌕ Search</span>
+            <kbd class="ql-kbd">⌘K</kbd>
+          </button>
+          <a class="ql-pill" href="https://mail.google.com" target="_blank" rel="noopener">📬 Gmail</a>
+          <a class="ql-pill" href="https://calendar.google.com" target="_blank" rel="noopener">📅 Calendar</a>
+          <button id="dash-theme-btn" class="ql-pill ql-btn" type="button" title="Cycle theme (press T) · Auto · Dark · Light · Psychedelic · Midnight · Sunset">✦ Theme</button>
+          <button id="dash-refresh-btn" class="ql-pill ql-btn" type="button" title="Refresh weather, markets, calendar & tabs">↻ Refresh</button>
+          <button id="dash-settings-btn" class="ql-pill ql-btn" type="button" title="Open Rainbow Sidebar Settings">⚙ Settings</button>
+        </nav>
+      </div>
+
+      <!-- Synced Draggable Workspace Switcher Bar (right under Greeting) -->
+      <div class="dash-workspace-row">
+        <nav id="dash-spaces-bar" class="dash-spaces-bar" aria-label="Workspaces"></nav>
+        <div class="dash-workspace-actions">
+          <a id="dash-space-link" class="ql-pill hidden" href="#" target="_blank" rel="noopener">⊞ Space Dashboard ↗</a>
+        </div>
+      </div>
+    </header>
+
+    <!-- Full-Width 4-Card Hero Telemetry Grid (shown on ✦ All workspace) -->
+    <section class="hero-widgets-grid" id="hero-widgets-grid" aria-label="Studio telemetry widgets">
+      <!-- 1. Live 7-Day Weather Console (Open-Meteo, zero API key) -->
+      <article class="weather-console hero-widget-card" id="weather-card" aria-label="Current weather and 7-day forecast">
+        <div class="weather-top-row">
+          <div class="weather-main">
+            <span id="weather-icon" class="weather-icon">⛅</span>
+            <div>
+              <div class="weather-temp-row">
+                <span id="weather-temp" class="weather-temp mono-num">--°</span>
+                <span id="weather-cond" class="weather-cond">Locating weather…</span>
+              </div>
+              <div id="weather-sub" class="weather-sub mono-num">Feels --° · Hi --° / Lo --°</div>
+            </div>
+          </div>
+          <div class="weather-pills">
+            <span id="weather-wind" class="w-pill mono-num">💨 -- mph</span>
+            <span id="weather-rain" class="w-pill mono-num">💧 --%</span>
+            <span id="weather-sun" class="w-pill mono-num">🌅 --:--</span>
+          </div>
+        </div>
+        <div id="weather-forecast-strip" class="weather-forecast-strip" aria-label="7-day forecast"></div>
+      </article>
+
+      <!-- 2. Focus Timer & Top Mission -->
+      <article class="hero-widget-card" id="focus-timer-card" aria-label="Focus Timer and Top Mission">
+        <div class="hw-head">
+          <span class="hw-title">🎯 Focus Timer</span>
+          <div class="pomo-presets" role="group" aria-label="Timer duration">
+            <button type="button" class="pomo-preset active" data-minutes="25">25m</button>
+            <button type="button" class="pomo-preset" data-minutes="50">50m</button>
+            <button type="button" class="pomo-preset" data-minutes="15">15m</button>
+          </div>
+        </div>
+        <div class="pomo-main">
+          <div class="pomo-readout-row">
+            <span id="pomo-time" class="pomo-time mono-num">25:00</span>
+            <div class="pomo-controls">
+              <button type="button" id="pomo-toggle-btn" class="mini-btn pomo-start-btn">▶ Start</button>
+              <button type="button" id="pomo-reset-btn" class="mini-btn" title="Reset timer">↺ Reset</button>
+            </div>
+          </div>
+          <div class="pomo-progress-track" aria-hidden="true">
+            <span id="pomo-progress-fill" class="pomo-progress-fill"></span>
+          </div>
+        </div>
+        <label class="top-mission-wrap" for="top-mission-input">
+          <span class="top-mission-tag">#1 MISSION</span>
+          <input
+            id="top-mission-input"
+            type="text"
+            maxlength="120"
+            placeholder="Today's #1 Mission…"
+            autocomplete="off"
+          />
+        </label>
+      </article>
+
+      <!-- 3. Browser & Sync Pulse -->
+      <article class="hero-widget-card" id="browser-pulse-card" aria-label="Browser and Sync Pulse">
+        <div class="hw-head">
+          <span class="hw-title">🌐 Browser Pulse</span>
+          <span id="pulse-dup-pill" class="meta-pill mono-num">0 dups</span>
+        </div>
+        <div class="pulse-stats-grid">
+          <div class="pulse-stat">
+            <span id="pulse-open-count" class="pulse-val mono-num">0</span>
+            <span class="pulse-lbl">Open Tabs</span>
+          </div>
+          <div class="pulse-stat">
+            <span id="pulse-remote-count" class="pulse-val mono-num">0</span>
+            <span class="pulse-lbl">Remote Tabs</span>
+          </div>
+          <div class="pulse-stat">
+            <span id="pulse-pinned-count" class="pulse-val mono-num">★ 0</span>
+            <span class="pulse-lbl">Pinned</span>
+          </div>
+          <div class="pulse-stat">
+            <span id="pulse-todo-count" class="pulse-val mono-num">✓ 0</span>
+            <span class="pulse-lbl">To-Do</span>
+          </div>
+        </div>
+        <div class="pulse-actions">
+          <button type="button" id="pulse-clean-dups-btn" class="mini-btn pulse-action-btn" title="Close duplicate open tabs">🧹 Clean Dups</button>
+          <button type="button" id="pulse-organize-btn" class="mini-btn pulse-action-btn pulse-organize-btn" title="Organize open tabs into folders">✦ Organize Tabs</button>
+        </div>
+      </article>
+
+      <!-- 4. World Clocks & Markets -->
+      <article class="hero-widget-card" id="markets-clocks-card" aria-label="World Clocks and Crypto Markets">
+        <div class="hw-head">
+          <span class="hw-title">🌍 Clocks &amp; Markets</span>
+          <span id="markets-status-pill" class="meta-pill">Live</span>
+        </div>
+        <div class="markets-strip">
+          <div class="market-chip">
+            <span class="market-sym">₿ BTC</span>
+            <span id="market-btc" class="market-price mono-num">--</span>
+          </div>
+          <div class="market-chip">
+            <span class="market-sym">Ξ ETH</span>
+            <span id="market-eth" class="market-price mono-num">--</span>
+          </div>
+        </div>
+        <div class="world-clocks-grid" id="world-clocks-grid">
+          <div class="wc-cell"><span class="wc-zone">LAX</span><span id="wc-lax" class="wc-time mono-num">--:--</span></div>
+          <div class="wc-cell"><span class="wc-zone">NYC</span><span id="wc-nyc" class="wc-time mono-num">--:--</span></div>
+          <div class="wc-cell"><span class="wc-zone">LON</span><span id="wc-lon" class="wc-time mono-num">--:--</span></div>
+          <div class="wc-cell"><span class="wc-zone">TYO</span><span id="wc-tyo" class="wc-time mono-num">--:--</span></div>
+        </div>
+      </article>
+    </section>
+
+    <!-- Synced ★ Pinned Favorites Dock -->
+    <section class="dash-pinned-dock hidden" id="dash-pinned-section" aria-label="Pinned Favorites">
+      <div class="dash-pinned-head">
+        <span class="dash-pinned-label" id="dash-pinned-label">★ Pinned Favorites</span>
+        <span class="dash-pinned-count mono-num" id="dash-pinned-count">0</span>
+      </div>
+      <div class="dash-pinned-grid" id="dash-pinned-grid"></div>
+    </section>
+
+    <!-- Compact Expandable Ask Gemini Bar (starts small, expands on send) -->
+    <section class="card ai-command-card" id="ai-command-card" aria-label="Ask Gemini">
+      <div class="ai-bar-header">
+        <div class="ai-bar-title">
+          <span class="ai-spark">✦</span>
+          <span class="card-title">Ask Gemini</span>
+          <kbd class="ql-kbd">⌘J</kbd>
+        </div>
+        <div class="ai-bar-controls">
+          <div class="quick-prompts">
+            <button type="button" class="chip" data-prompt="Help me plan a focused 2-hour deep work sprint based on my current priorities.">⚡ Deep Work Plan</button>
+            <button type="button" class="chip" data-prompt="Give me a quick mental reset and 3 high-impact questions to clarify my day.">🧭 Daily Reset</button>
+          </div>
+          <button type="button" id="ai-toggle-btn" class="mini-btn hidden">▾ Collapse</button>
+          <button type="button" id="ai-clear-btn" class="mini-btn hidden">Clear</button>
+        </div>
+      </div>
+
+      <div id="chat-log" class="chat-log collapsed" aria-live="polite"></div>
+
+      <form id="chat-form" class="chat-form">
+        <textarea
+          id="chat-input"
+          rows="1"
+          placeholder="Ask Gemini anything… (add a free Gemini API key in Settings, Enter to send)"
+        ></textarea>
+        <button type="submit" id="chat-send-btn" class="send-btn">
+          <span>Send</span>
+        </button>
+      </form>
+    </section>
+
+    <!-- Collapsible Workspace Grid -->
+    <section class="reports-grid">
+      <!-- Synced To-Do Tabs (live bidirectional with Chrome Bookmarks) -->
+      <article class="card" data-module="todo-tabs">
+        <header class="card-header">
+          <div class="card-title-group">
+            <span class="card-title">📌 To-Do Tabs</span>
+            <span id="todo-tabs-pill" class="meta-pill mono-num">0</span>
+          </div>
+        </header>
+        <form id="todo-add-form" class="focus-form">
+          <input id="todo-url-input" type="text" placeholder="Add a URL to To-Do (e.g. github.com/org/repo)…" autocomplete="off" />
+          <button type="submit" class="mini-btn">+ Add URL</button>
+        </form>
+        <div id="todo-tabs-list" class="sms-list">
+          <div class="brief-loading">Drag any tab into To-Do in Rainbow Sidebar or add a URL above.</div>
+        </div>
+      </article>
+
+      <!-- Live Google Calendar (±12h + Day Nav + +1d + Join) -->
+      <article class="card" data-module="calendar">
+        <header class="card-header">
+          <div class="card-title-group">
+            <span class="card-title">📅 Schedule</span>
+            <span id="dash-cal-window-pill" class="meta-pill">±12h</span>
+          </div>
+          <div class="card-actions">
+            <button id="dash-cal-undo" class="mini-btn hidden" type="button" title="Undo last +1d move">Undo</button>
+            <button id="dash-cal-prev" class="mini-btn" type="button" title="Previous day" aria-label="Previous day">‹</button>
+            <button id="dash-cal-today" class="mini-btn" type="button" title="Return to Today ±12h">Today ±12h</button>
+            <button id="dash-cal-next" class="mini-btn" type="button" title="Next day" aria-label="Next day">›</button>
+            <a class="mini-btn" href="https://calendar.google.com" target="_blank" rel="noopener">Open ↗</a>
+          </div>
+        </header>
+        <div id="cal-events-list" class="cal-list">
+          <div class="brief-loading">Connect Google Calendar in Settings to see upcoming events.</div>
+        </div>
+      </article>
+
+      <!-- Synced Today's Focus -->
+      <article class="card" data-module="focus">
+        <header class="card-header">
+          <div class="card-title-group">
+            <span class="card-title">✓ Today's Focus</span>
+            <span id="focus-count-pill" class="meta-pill mono-num">0 / 0</span>
+          </div>
+          <div class="card-actions">
+            <button id="focus-clear-done-btn" class="mini-btn" type="button">Clear done</button>
+          </div>
+        </header>
+        <form id="focus-form" class="focus-form">
+          <input id="focus-input" type="text" placeholder="Add a priority for today…" maxlength="140" />
+          <button type="submit" class="mini-btn">+ Add</button>
+        </form>
+        <ul id="focus-list" class="focus-list"></ul>
+      </article>
+
+      <!-- Synced Quick Scratchpad -->
+      <article class="card" data-module="notes">
+        <header class="card-header">
+          <div class="card-title-group">
+            <span class="card-title">📝 Quick Scratchpad</span>
+            <span id="notes-status-pill" class="meta-pill">Synced</span>
+          </div>
+          <div class="card-actions">
+            <button id="notes-copy-btn" class="mini-btn" type="button" title="Copy scratchpad notes">Copy</button>
+          </div>
+        </header>
+        <div class="scratchpad-wrap">
+          <textarea
+            id="scratchpad-input"
+            rows="6"
+            placeholder="Jot down quick thoughts, links, or meeting notes (syncs automatically across Chrome)…"
+          ></textarea>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <!-- Universal ⌘K Command Palette -->
+  <dialog id="cmd-palette" class="cmd-palette" aria-label="Command Palette">
+    <div class="cmd-palette-box">
+      <div class="cmd-search-bar">
+        <span class="cmd-search-icon" aria-hidden="true">⌕</span>
+        <input
+          id="cmd-palette-input"
+          type="text"
+          placeholder="Jump to open tab, bookmark, workspace, theme, or type > gemini …"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <kbd class="cmd-esc-badge">ESC</kbd>
+      </div>
+      <div id="cmd-palette-results" class="cmd-palette-results" role="listbox"></div>
+      <footer class="cmd-palette-footer">
+        <span><kbd>↑</kbd><kbd>↓</kbd> Navigate</span>
+        <span><kbd>↵</kbd> Open / Run</span>
+        <span><kbd>&gt; gemini</kbd> Ask AI</span>
+        <span><kbd>Alt+1..5</kbd> Workspaces</span>
+      </footer>
+    </div>
+  </dialog>
+
+  <script type="module" src="home.js"></script>
+</body>
+</html>
