@@ -1642,9 +1642,17 @@ async function runUndoShortcut() {
     if (res?.ok && (res.restoredTabs || res.removedBookmarks)) {
       showBanner(`Undid last organize (${res.restoredTabs || 0} reopened, ${res.removedBookmarks || 0} unfiled).`);
       await fetchAllData();
-    } else {
-      showBanner("Nothing to undo.");
+      return;
     }
+    if (chrome.sessions?.restore) {
+      const restored = await chrome.sessions.restore().catch(() => null);
+      if (restored) {
+        showBanner("Reopened last closed tab.");
+        await fetchAllData();
+        return;
+      }
+    }
+    showBanner("Nothing to undo.");
     return;
   }
   historyBusy = true;
@@ -1889,11 +1897,12 @@ async function closeTabsWithUndo(tabsOrIds) {
       label,
       async () => {
         reopenedIds = [];
-        for (const snap of snapshots) {
+        for (let i = 0; i < snapshots.length; i++) {
+          const snap = snapshots[i];
           const created = await chrome.tabs.create({
             url: snap.url,
             pinned: snap.pinned,
-            active: false,
+            active: snapshots.length === 1 && i === 0,
           });
           if (created?.id !== undefined) reopenedIds.push(created.id);
         }
@@ -1905,6 +1914,12 @@ async function closeTabsWithUndo(tabsOrIds) {
           reopenedIds = [];
         }
       }
+    );
+    showBanner(
+      snapshots.length === 1
+        ? `Closed "${(snapshots[0].title || "tab").slice(0, 34)}".`
+        : `Closed ${snapshots.length} tabs.`,
+      { canUndo: true, undoKind: "history" }
     );
   }
 }
@@ -5650,6 +5665,10 @@ els.undoBtn.addEventListener("click", async () => {
     } else {
       showBanner(res?.error || "Could not undo calendar change.", { isError: true });
     }
+    return;
+  }
+  if (state.undoKind === "history" || undoStack.length > 0) {
+    await runUndoShortcut();
     return;
   }
   const res = await chrome.runtime.sendMessage({ type: "UNDO_LAST" });
