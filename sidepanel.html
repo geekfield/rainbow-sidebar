@@ -268,6 +268,23 @@
           </button>
         </nav>
 
+        <!-- Permanent Non-Scrolling Pinned Favorites / Pinned Apps Dock -->
+        <section class="arc-section pinned-dock-fixed hidden" id="pinned-section">
+          <div class="arc-section-head pinned-section-head">
+            <span class="arc-section-label pinned-classic-label">Pinned</span>
+            <span class="rail-pinned-title">Pinned</span>
+            <span class="arc-hint pinned-classic-hint">drag to arrange</span>
+            <span class="arc-line pinned-classic-line" aria-hidden="true"></span>
+            <span class="arc-count pinned-classic-count" id="pinned-count">0</span>
+            <button id="rail-pin-active-btn" class="rail-pin-icon-btn" type="button" title="Pin active tab (Right-click to open Apps Launchpad)" aria-label="Pin active tab">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" width="14" height="14" aria-hidden="true">
+                <path d="M6.5 3.5h7M7.5 3.5v4.2L5.2 10.5h9.6l-2.3-2.8V3.5M10 10.5v6" stroke-linecap="round" stroke-linejoin="round"></path>
+              </svg>
+            </button>
+          </div>
+          <div class="pinned-grid" id="pinned-grid"></div>
+        </section>
+
         <!-- Main Scrollable Feed -->
         <main class="scroll-area" id="scroll-area">
           <!-- Glowing Rainbow Tab-Sized Command Dashboard Launcher (Classic mode) -->
@@ -300,23 +317,6 @@
               <button id="pin-active-to-space-btn" class="inline-action" type="button" title="Pin current open tab to this Space">+ Pin</button>
             </div>
             <div class="space-pins-grid" id="space-pins-grid"></div>
-          </section>
-
-          <!-- Pinned Favorites / Pinned Apps Squircle Dock -->
-          <section class="arc-section hidden" id="pinned-section">
-            <div class="arc-section-head pinned-section-head">
-              <span class="arc-section-label pinned-classic-label">Pinned</span>
-              <span class="rail-pinned-title">Pinned</span>
-              <span class="arc-hint pinned-classic-hint">drag to arrange</span>
-              <span class="arc-line pinned-classic-line" aria-hidden="true"></span>
-              <span class="arc-count pinned-classic-count" id="pinned-count">0</span>
-              <button id="rail-pin-active-btn" class="rail-pin-icon-btn" type="button" title="Pin active tab (Right-click to open Apps Launchpad)" aria-label="Pin active tab">
-                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" width="14" height="14" aria-hidden="true">
-                  <path d="M6.5 3.5h7M7.5 3.5v4.2L5.2 10.5h9.6l-2.3-2.8V3.5M10 10.5v6" stroke-linecap="round" stroke-linejoin="round"></path>
-                </svg>
-              </button>
-            </div>
-            <div class="pinned-grid" id="pinned-grid"></div>
           </section>
 
           <div class="rail-tree-divider" id="rail-tree-divider" aria-hidden="true"></div>

@@ -483,9 +483,20 @@ html[data-glow="off"] .prism-top-line::after {
 
 .main-column > .cal-strip,
 .main-column > .filter-bar,
+.main-column > .pinned-dock-fixed,
 .main-column > .ai-dock,
 .main-column > .spaces-bar {
   flex-shrink: 0;
+}
+
+.pinned-dock-fixed {
+  margin: 0;
+  padding: 6px 10px 7px;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+html[data-layout="rail"] .pinned-dock-fixed {
+  padding: 7px 11px 7px;
 }
 
 .main-column > .scroll-area {
@@ -1544,8 +1555,8 @@ html[data-glow="off"] .dashboard-tab-btn::before {
 }
 
 .pinned-drop-slot {
-  height: 36px;
-  border-radius: 10px;
+  height: 30px;
+  border-radius: 8px;
   border: 1.5px dashed rgba(56, 189, 248, 0.7);
   background: rgba(56, 189, 248, 0.1);
   color: #38bdf8;
@@ -1565,8 +1576,8 @@ html[data-glow="off"] .dashboard-tab-btn::before {
 
 .pinned-tile {
   position: relative;
-  height: 36px;
-  border-radius: 10px;
+  height: 30px;
+  border-radius: 8px;
   background: var(--bg-tile);
   border: 1px solid var(--border-hairline);
   display: flex;
@@ -3454,7 +3465,7 @@ html[data-theme="light"] .rail-space-mini-badge {
 /* Pinned Header + 4-Column 48px Glassmorphic Squircle Grid */
 html[data-layout="rail"] .pinned-section-head {
   justify-content: space-between;
-  padding: 0 2px 6px;
+  padding: 0 2px 4px;
 }
 
 html[data-layout="rail"] .rail-pinned-title {
@@ -3487,14 +3498,14 @@ html[data-layout="rail"] .rail-pin-icon-btn:hover {
 
 html[data-layout="rail"] .pinned-grid {
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  padding: 2px 0 2px;
+  gap: 5px;
+  padding: 1px 0;
 }
 
 html[data-layout="rail"] .pinned-tile,
 html[data-layout="rail"] .pinned-drop-slot {
-  height: 48px;
-  border-radius: 13px;
+  height: 34px;
+  border-radius: 9px;
 }
 
 html[data-layout="rail"] .pinned-tile {
