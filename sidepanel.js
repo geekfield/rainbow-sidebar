@@ -2238,16 +2238,21 @@ async function showPinnedContextMenu(tab, clientX, clientY) {
     });
   }
   addItem("📌 Save Current URL as Pinned Default", async () => {
+    const prevHomeUrl = savedHomeUrl || pinnedBookmarkByTabId.get(tab.id) || "";
     await savePinnedHomeUrl(tab.id, realTab.url);
+    pinnedBookmarkByTabId.set(tab.id, normalizeUrlForDedup(realTab.url));
     await chrome.runtime
       .sendMessage({
         type: "SYNC_PINNED_FAVORITE",
-        action: "upsert",
+        action: prevHomeUrl ? "replace" : "upsert",
+        oldUrl: prevHomeUrl,
+        newUrl: realTab.url,
         url: realTab.url,
         title: realTab.title || realTab.url,
       })
       .catch(() => {});
     showBanner("Saved & synced pinned default URL.");
+    await fetchAllData();
   });
   if (activeReal && activeTab.id !== tab.id && isArchivableUrl(activeReal.url)) {
     addItem("⇄ Replace with Active Tab", async () => {
