@@ -1520,6 +1520,9 @@ function renderAll() {
   syncRailIndicators();
   if (scrollArea) {
     scrollArea.scrollTop = prevScrollTop;
+    requestAnimationFrame(() => {
+      if (scrollArea) scrollArea.scrollTop = prevScrollTop;
+    });
   }
 }
 
@@ -4320,7 +4323,12 @@ function renderOpenTabsSection() {
   try {
     renderOpenTabsSectionInner();
   } finally {
-    if (scrollArea) scrollArea.scrollTop = prevScrollTop;
+    if (scrollArea) {
+      scrollArea.scrollTop = prevScrollTop;
+      requestAnimationFrame(() => {
+        if (scrollArea) scrollArea.scrollTop = prevScrollTop;
+      });
+    }
   }
 }
 
@@ -4852,7 +4860,9 @@ function renderOpenTabsSectionInner() {
     closeBtn.textContent = "×";
     closeBtn.title = "Close tab";
     closeBtn.addEventListener("click", async (e) => {
+      e.preventDefault();
       e.stopPropagation();
+      closeBtn.blur();
       await closeTabImmediately(tab.id);
     });
     actions.appendChild(closeBtn);

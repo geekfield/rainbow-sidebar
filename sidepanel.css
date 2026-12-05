@@ -1247,6 +1247,7 @@ html[data-glow="off"] .organize-btn {
   min-width: 0;
   overflow-y: auto;
   overflow-x: hidden;
+  overflow-anchor: none;
   overscroll-behavior: contain;
   padding: 7px 8px 12px;
   display: block;
