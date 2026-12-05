@@ -1788,8 +1788,11 @@ function optimisticRemoveTab(tabId) {
   const before = state.openTabs.length;
   state.openTabs = state.openTabs.filter((t) => t.id !== tabId);
   if (state.openTabs.length !== before) {
+    const scrollArea = document.getElementById("scroll-area");
+    const prevScrollTop = scrollArea ? scrollArea.scrollTop : 0;
     renderPinnedDock();
     renderOpenTabsSection();
+    if (scrollArea) scrollArea.scrollTop = prevScrollTop;
   }
 }
 
@@ -4312,6 +4315,16 @@ function renderBookmarkTreeSection({
 }
 
 function renderOpenTabsSection() {
+  const scrollArea = document.getElementById("scroll-area");
+  const prevScrollTop = scrollArea ? scrollArea.scrollTop : 0;
+  try {
+    renderOpenTabsSectionInner();
+  } finally {
+    if (scrollArea) scrollArea.scrollTop = prevScrollTop;
+  }
+}
+
+function renderOpenTabsSectionInner() {
   state.liveTabGroups = [];
   const container = els.openTabsList;
   container.innerHTML = "";
