@@ -1055,10 +1055,26 @@ async function askGemini({ prompt, pageContext }) {
   return { ok: true, reply: text, via: "gemini-api-key" };
 }
 
-async function obtainGoogleCalendarToken({ interactive = false } = {}) {
+async function rememberGoogleLoginHint(accessToken) {
+  if (!accessToken) return;
+  try {
+    const resp = await fetch("https://www.googleapis.com/calendar/v3/calendars/primary", {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    if (!resp.ok) return;
+    const data = await resp.json().catch(() => ({}));
+    if (typeof data?.id === "string" && data.id.includes("@")) {
+      await saveLocalSecrets({ googleLoginHint: data.id });
+    }
+  } catch {
+    // Best-effort only
+  }
+}
+
+async function obtainGoogleCalendarToken({ interactive = false, forceRefresh = false } = {}) {
   const secrets = await getLocalSecrets();
   const now = Date.now();
-  if (secrets.googleAccessToken && secrets.googleTokenExpiry > now + 60_000) {
+  if (!forceRefresh && secrets.googleAccessToken && secrets.googleTokenExpiry > now + 60_000) {
     return { ok: true, token: secrets.googleAccessToken };
   }
 
@@ -1084,6 +1100,9 @@ async function obtainGoogleCalendarToken({ interactive = false } = {}) {
   authUrl.searchParams.set("redirect_uri", redirectUri);
   authUrl.searchParams.set("response_type", "token");
   authUrl.searchParams.set("scope", CALENDAR_SCOPE);
+  if (secrets.googleLoginHint) {
+    authUrl.searchParams.set("login_hint", secrets.googleLoginHint);
+  }
   if (!interactive) {
     authUrl.searchParams.set("prompt", "none");
   }
@@ -1112,6 +1131,9 @@ async function obtainGoogleCalendarToken({ interactive = false } = {}) {
       googleAccessToken: accessToken,
       googleTokenExpiry: Date.now() + expiresIn * 1000,
     });
+    if (!secrets.googleLoginHint) {
+      rememberGoogleLoginHint(accessToken).catch(() => {});
+    }
     return { ok: true, token: accessToken };
   } catch (err) {
     return {
@@ -1122,10 +1144,10 @@ async function obtainGoogleCalendarToken({ interactive = false } = {}) {
   }
 }
 
-async function fetchCalendarWindowEvents(dayOffset = 0) {
+async function fetchCalendarWindowEvents(dayOffset = 0, _retried = false) {
   const settings = await getSettings();
   const windowHours = settings.calendarWindowHours || 12;
-  const auth = await obtainGoogleCalendarToken({ interactive: false });
+  const auth = await obtainGoogleCalendarToken({ interactive: false, forceRefresh: _retried });
   if (!auth.ok) {
     return {
       ok: false,
@@ -1156,6 +1178,9 @@ async function fetchCalendarWindowEvents(dayOffset = 0) {
 
   if (resp.status === 401) {
     await saveLocalSecrets({ googleAccessToken: "", googleTokenExpiry: 0 });
+    if (!_retried) {
+      return fetchCalendarWindowEvents(dayOffset, true);
+    }
     return { ok: false, connected: false, needsAuth: true, error: "Session expired — reconnect Calendar.", events: [] };
   }
 
@@ -1389,6 +1414,13 @@ chrome.runtime.onStartup.addListener(() => {
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === ALARM_NAME) {
     runStaleSweep("alarm");
+    getLocalSecrets()
+      .then((s) => {
+        if (s.googleClientId && (s.googleLoginHint || s.googleAccessToken) && s.googleTokenExpiry < Date.now() + 20 * 60_000) {
+          return obtainGoogleCalendarToken({ interactive: false, forceRefresh: true });
+        }
+      })
+      .catch(() => {});
   }
 });
 

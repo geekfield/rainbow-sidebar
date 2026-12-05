@@ -4908,7 +4908,16 @@ function renderOpenTabsSection() {
 
   for (const item of filtered) {
     const gid = item.tab.groupId;
-    if (!item.isRemote && typeof gid === "number" && gid > -1) {
+    const gMeta = groupMetaById.get(gid);
+    const isTopBarStashGroup =
+      gMeta && String(gMeta.title || "").trim().toLowerCase() === "tabs" && gMeta.color === "grey";
+    if (
+      !item.isRemote &&
+      typeof gid === "number" &&
+      gid > -1 &&
+      !isTopBarStashGroup &&
+      !state.settings.autoCollapseTopBarGroups
+    ) {
       if (!groupedBuckets.has(gid)) groupedBuckets.set(gid, []);
       groupedBuckets.get(gid).push(item);
     } else if (item.displayIdleMs < MS_PER_DAY) {
