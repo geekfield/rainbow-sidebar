@@ -2495,29 +2495,85 @@ function renderPinnedDock() {
   }
 
   // Build one unified ordered list of pinned dock items (live + synced-only)
-  // honoring state.settings.pinnedTabOrder so rearranging works seamlessly for ALL pinned tiles!
+  // honoring state.settings.pinnedTabOrder so navigating/redirecting inside a pinned tab
+  // NEVER causes it to jump to the end of the dock!
   const savedOrder = Array.isArray(state.settings.pinnedTabOrder) ? state.settings.pinnedTabOrder : [];
   const orderIndex = new Map(savedOrder.map((u, idx) => [u, idx]));
+  const claimedOrderSlots = new Set();
+  const hostToOrderSlots = new Map();
+  savedOrder.forEach((u, idx) => {
+    const h = safeParseUrl(u)?.hostname || "";
+    if (!h) return;
+    if (!hostToOrderSlots.has(h)) hostToOrderSlots.set(h, []);
+    hostToOrderSlots.get(h).push({ norm: u, idx });
+  });
 
-  const dockItems = [
-    ...pinnedTabs.map((tab) => ({
-      kind: "live",
-      tab,
-      norm: normalizeUrlForDedup(unwrapTabUrl(tab.url || tab.pendingUrl || "")) || String(tab.id),
-      fallbackIdx: tab.index ?? 0,
-    })),
-    ...syncedOnlyPinned.map((bm, i) => ({
-      kind: "synced",
-      bm,
-      norm: normalizeUrlForDedup(unwrapTabUrl(bm.url || "")) || bm.id,
-      fallbackIdx: 1000 + i,
-    })),
+  const rawDockItems = [
+    ...pinnedTabs.map((tab) => {
+      const cleanUrl = unwrapTabUrl(tab.url || tab.pendingUrl || "");
+      const currentNorm = normalizeUrlForDedup(cleanUrl) || String(tab.id);
+      const trackedNorm = pinnedBookmarkByTabId.get(tab.id) || "";
+      let canonicalNorm = currentNorm;
+      let orderPos = null;
+      if (orderIndex.has(currentNorm)) {
+        orderPos = orderIndex.get(currentNorm);
+        claimedOrderSlots.add(orderPos);
+        pinnedBookmarkByTabId.set(tab.id, currentNorm);
+      } else if (trackedNorm && orderIndex.has(trackedNorm)) {
+        canonicalNorm = trackedNorm;
+        orderPos = orderIndex.get(trackedNorm);
+        claimedOrderSlots.add(orderPos);
+      }
+      return {
+        kind: "live",
+        tab,
+        cleanUrl,
+        norm: canonicalNorm,
+        orderPos,
+        fallbackIdx: tab.index ?? 0,
+      };
+    }),
+    ...syncedOnlyPinned.map((bm, i) => {
+      const cleanUrl = unwrapTabUrl(bm.url || "");
+      const norm = normalizeUrlForDedup(cleanUrl) || bm.id;
+      let orderPos = null;
+      if (orderIndex.has(norm)) {
+        orderPos = orderIndex.get(norm);
+        claimedOrderSlots.add(orderPos);
+      }
+      return {
+        kind: "synced",
+        bm,
+        cleanUrl,
+        norm,
+        orderPos,
+        fallbackIdx: 1000 + i,
+      };
+    }),
   ];
 
+  // Second pass: match navigated/redirected live pinned tabs to their unclaimed hostname slot in savedOrder
+  for (const item of rawDockItems) {
+    if (item.orderPos !== null) continue;
+    const h = safeParseUrl(item.cleanUrl)?.hostname || "";
+    const slots = h ? hostToOrderSlots.get(h) : null;
+    if (!slots) continue;
+    const match = slots.find((s) => !claimedOrderSlots.has(s.idx));
+    if (match) {
+      item.orderPos = match.idx;
+      item.norm = match.norm;
+      claimedOrderSlots.add(match.idx);
+      if (item.kind === "live" && item.tab?.id !== undefined) {
+        pinnedBookmarkByTabId.set(item.tab.id, match.norm);
+      }
+    }
+  }
+
+  const dockItems = rawDockItems;
   if (orderIndex.size > 0) {
     dockItems.sort((a, b) => {
-      const ia = orderIndex.has(a.norm) ? orderIndex.get(a.norm) : 10000 + a.fallbackIdx;
-      const ib = orderIndex.has(b.norm) ? orderIndex.get(b.norm) : 10000 + b.fallbackIdx;
+      const ia = a.orderPos !== null ? a.orderPos : 10000 + a.fallbackIdx;
+      const ib = b.orderPos !== null ? b.orderPos : 10000 + b.fallbackIdx;
       return ia - ib;
     });
   }
