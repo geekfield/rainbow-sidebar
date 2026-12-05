@@ -75,6 +75,14 @@ async function initExtension() {
   const settings = await getSettings();
   await syncAlarmSchedule(settings.sweepIntervalMinutes);
   await seedAllOpenTabTimestamps();
+  if (settings.autoCollapseTopBarGroups) {
+    const wins = await chrome.windows?.getAll?.({ windowTypes: ["normal"] }).catch(() => []) || [];
+    for (const w of wins) {
+      if (typeof w.id === "number") {
+        tidyTopBarGroups({ windowId: w.id, mode: settings.topBarGroupMode || "stash" }).catch(() => {});
+      }
+    }
+  }
 
   // Recover any broken Tab Suspender placeholder tabs still open in Chrome right now
   await recoverBrokenParkedTabs();
@@ -861,6 +869,8 @@ async function resolveTargetWindowId(windowId) {
 /**
  * Tidy Chrome's top tab bar into collapsed Tab Groups ("space" or "stash" mode).
  */
+const tidyingTopBarWindows = new Set();
+
 async function tidyTopBarGroups({ windowId, mode } = {}) {
   if (!chrome.tabs?.group || !chrome.tabGroups?.update) {
     return { ok: false, error: "Chrome Tab Groups API unavailable." };
@@ -869,88 +879,97 @@ async function tidyTopBarGroups({ windowId, mode } = {}) {
   if (targetWindowId === undefined) {
     return { ok: false, error: "No browser window found." };
   }
-
-  const [tabs, settings, existingGroups] = await Promise.all([
-    chrome.tabs.query({ windowId: targetWindowId }),
-    getSettings(),
-    chrome.tabGroups?.query
-      ? chrome.tabGroups.query({ windowId: targetWindowId }).catch(() => [])
-      : Promise.resolve([]),
-  ]);
-
-  const activeTab = tabs.find((t) => t.active);
-  const activeTabId = typeof activeTab?.id === "number" ? activeTab.id : null;
-  const effectiveMode =
-    mode === "stash" || mode === "space" ? mode : settings.topBarGroupMode || "space";
-
-  const plan = planTopBarTabGroups({
-    tabs,
-    activeTabId,
-    mode: effectiveMode,
-    spaces: DEFAULT_SPACES,
-    settings,
-  });
-
-  if (
-    effectiveMode === "stash" &&
-    activeTabId !== null &&
-    typeof activeTab?.groupId === "number" &&
-    activeTab.groupId >= 0
-  ) {
-    await chrome.tabs.ungroup(activeTabId).catch(() => {});
+  if (tidyingTopBarWindows.has(targetWindowId)) {
+    return { ok: true, skipped: true, windowId: targetWindowId };
   }
+  tidyingTopBarWindows.add(targetWindowId);
 
-  const existingByTitle = new Map();
-  for (const grp of existingGroups || []) {
-    const key = String(grp.title || "").trim().toLowerCase();
-    if (key && !existingByTitle.has(key)) {
-      existingByTitle.set(key, grp);
+  try {
+    const [tabs, settings, existingGroups] = await Promise.all([
+      chrome.tabs.query({ windowId: targetWindowId }),
+      getSettings(),
+      chrome.tabGroups?.query
+        ? chrome.tabGroups.query({ windowId: targetWindowId }).catch(() => [])
+        : Promise.resolve([]),
+    ]);
+
+    const activeTab = tabs.find((t) => t.active);
+    const activeTabId = typeof activeTab?.id === "number" ? activeTab.id : null;
+    const effectiveMode =
+      mode === "stash" || mode === "space" ? mode : settings.topBarGroupMode || "stash";
+
+    if (
+      effectiveMode === "stash" &&
+      activeTabId !== null &&
+      typeof activeTab?.groupId === "number" &&
+      activeTab.groupId >= 0 &&
+      chrome.tabs?.ungroup
+    ) {
+      await chrome.tabs.ungroup(activeTabId).catch(() => {});
     }
-  }
-  const usedGroupIds = new Set();
 
-  for (const planned of plan.groups) {
-    if (!planned.tabIds.length) continue;
-    const titleKey = String(planned.title || "").trim().toLowerCase();
-    const reusable = existingByTitle.get(titleKey);
-    let groupId = null;
-    if (reusable && !usedGroupIds.has(reusable.id)) {
-      groupId = await chrome.tabs
-        .group({
-          tabIds: planned.tabIds,
-          groupId: reusable.id,
-        })
-        .catch(() => null);
-      if (typeof groupId === "number") {
-        usedGroupIds.add(reusable.id);
+    const plan = planTopBarTabGroups({
+      tabs,
+      activeTabId,
+      mode: effectiveMode,
+      spaces: DEFAULT_SPACES,
+      settings,
+    });
+
+    const existingByTitle = new Map();
+    for (const grp of existingGroups || []) {
+      const key = String(grp.title || "").trim().toLowerCase();
+      if (key && !existingByTitle.has(key)) {
+        existingByTitle.set(key, grp);
       }
     }
-    if (typeof groupId !== "number") {
-      groupId = await chrome.tabs
-        .group({
-          tabIds: planned.tabIds,
-          createProperties: { windowId: targetWindowId },
-        })
-        .catch(() => null);
-    }
-    if (typeof groupId !== "number") continue;
-    usedGroupIds.add(groupId);
-    await chrome.tabGroups
-      .update(groupId, {
-        title: planned.title,
-        color: planned.color,
-        collapsed: planned.collapsed,
-      })
-      .catch(() => {});
-  }
+    const usedGroupIds = new Set();
 
-  return {
-    ok: true,
-    mode: effectiveMode,
-    groupCount: plan.groups.length,
-    totalGroupedTabs: plan.totalGroupedTabs,
-    collapsedGroups: plan.collapsedGroups,
-  };
+    for (const planned of plan.groups) {
+      if (!planned.tabIds.length) continue;
+      const titleKey = String(planned.title || "").trim().toLowerCase();
+      const reusable = existingByTitle.get(titleKey);
+      let groupId = null;
+      if (reusable && !usedGroupIds.has(reusable.id)) {
+        groupId = await chrome.tabs
+          .group({
+            tabIds: planned.tabIds,
+            groupId: reusable.id,
+          })
+          .catch(() => null);
+        if (typeof groupId === "number") {
+          usedGroupIds.add(reusable.id);
+        }
+      }
+      if (typeof groupId !== "number") {
+        groupId = await chrome.tabs
+          .group({
+            tabIds: planned.tabIds,
+            createProperties: { windowId: targetWindowId },
+          })
+          .catch(() => null);
+      }
+      if (typeof groupId !== "number") continue;
+      usedGroupIds.add(groupId);
+      await chrome.tabGroups
+        .update(groupId, {
+          title: planned.title,
+          color: planned.color,
+          collapsed: planned.collapsed,
+        })
+        .catch(() => {});
+    }
+
+    return {
+      ok: true,
+      mode: effectiveMode,
+      groupCount: plan.groups.length,
+      totalGroupedTabs: plan.totalGroupedTabs,
+      collapsedGroups: plan.collapsedGroups,
+    };
+  } finally {
+    tidyingTopBarWindows.delete(targetWindowId);
+  }
 }
 
 /**
@@ -980,6 +999,10 @@ async function autoCollapseInactiveGroups(windowId, activeTab, settings = null) 
   if (!chrome.tabGroups?.query || !chrome.tabGroups?.update) return;
   const s = settings || (await getSettings());
   if (!s.autoCollapseTopBarGroups) return;
+  if ((s.topBarGroupMode || "stash") === "stash") {
+    await tidyTopBarGroups({ windowId, mode: "stash" });
+    return;
+  }
   const groups = await chrome.tabGroups.query({ windowId }).catch(() => []);
   if (!groups.length) return;
   const activeGroupId = typeof activeTab?.groupId === "number" ? activeTab.groupId : -1;

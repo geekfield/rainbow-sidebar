@@ -680,13 +680,13 @@ test("planTopBarTabGroups groups all non-active eligible tabs into a single coll
 });
 
 test("normalizeSettings validates topBarGroupMode and autoCollapseTopBarGroups", () => {
-  assert.equal(normalizeSettings({}).topBarGroupMode, "space");
+  assert.equal(normalizeSettings({}).topBarGroupMode, "stash");
   assert.equal(normalizeSettings({ topBarGroupMode: "stash" }).topBarGroupMode, "stash");
   assert.equal(normalizeSettings({ topBarGroupMode: "space" }).topBarGroupMode, "space");
-  assert.equal(normalizeSettings({ topBarGroupMode: "invalid" }).topBarGroupMode, "space");
+  assert.equal(normalizeSettings({ topBarGroupMode: "invalid" }).topBarGroupMode, "stash");
 
-  assert.equal(normalizeSettings({}).autoCollapseTopBarGroups, false);
+  assert.equal(normalizeSettings({}).autoCollapseTopBarGroups, true);
   assert.equal(normalizeSettings({ autoCollapseTopBarGroups: true }).autoCollapseTopBarGroups, true);
   assert.equal(normalizeSettings({ autoCollapseTopBarGroups: false }).autoCollapseTopBarGroups, false);
-  assert.equal(normalizeSettings({ autoCollapseTopBarGroups: "yes" }).autoCollapseTopBarGroups, false);
+  assert.equal(normalizeSettings({ autoCollapseTopBarGroups: "yes" }).autoCollapseTopBarGroups, true);
 });
