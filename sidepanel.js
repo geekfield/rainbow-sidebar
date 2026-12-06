@@ -685,6 +685,9 @@ function renderCalendarStrip() {
     const timeEl = document.createElement("span");
     timeEl.className = "cal-time";
     timeEl.textContent = status === "now" ? "NOW" : formatEventTime(ev);
+    if (!ev._isAllDay && ev._startMs) {
+      timeEl.title = new Date(ev._startMs).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    }
 
     const titleEl = document.createElement("span");
     titleEl.className = "cal-title";
@@ -694,31 +697,40 @@ function renderCalendarStrip() {
       if (ev.htmlLink) chrome.tabs.create({ url: ev.htmlLink });
     });
 
-    const pushBtn = document.createElement("button");
-    pushBtn.type = "button";
-    pushBtn.className = "cal-push-btn";
-    pushBtn.textContent = "+1d";
-    pushBtn.title = "Push event to tomorrow at the same time";
-    pushBtn.addEventListener("click", async (e) => {
-      e.stopPropagation();
-      pushBtn.disabled = true;
-      const res = await chrome.runtime.sendMessage({
-        type: "CALENDAR_PUSH_NEXT_DAY",
-        event: ev,
-      });
-      if (res?.ok) {
-        showBanner(`Moved "${(ev.summary || "Event").slice(0, 26)}" to tomorrow same time.`, {
-          canUndo: true,
-          undoKind: "calendar",
+    const pushBtns = [];
+    const makePushBtn = (days, label, tooltip, movedLabel) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "cal-push-btn";
+      btn.textContent = label;
+      btn.title = tooltip;
+      btn.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        for (const b of pushBtns) b.disabled = true;
+        const res = await chrome.runtime.sendMessage({
+          type: "CALENDAR_PUSH_NEXT_DAY",
+          event: ev,
+          days,
         });
-        await fetchCalendarEvents();
-      } else {
-        showBanner(res?.error || "Could not move event", { isError: true });
-        pushBtn.disabled = false;
-      }
-    });
+        if (res?.ok) {
+          showBanner(`Moved "${(ev.summary || "Event").slice(0, 26)}" ${movedLabel}.`, {
+            canUndo: true,
+            undoKind: "calendar",
+          });
+          await fetchCalendarEvents();
+        } else {
+          showBanner(res?.error || "Could not move event", { isError: true });
+          for (const b of pushBtns) b.disabled = false;
+        }
+      });
+      pushBtns.push(btn);
+      return btn;
+    };
 
-    row.append(dot, timeEl, titleEl, pushBtn);
+    const push1dBtn = makePushBtn(1, "+1d", "Push event to tomorrow at the same time", "to tomorrow same time");
+    const push7dBtn = makePushBtn(7, "+7d", "Push event 7 days ahead at the same time", "ahead 7 days (same time)");
+
+    row.append(dot, timeEl, titleEl, push1dBtn, push7dBtn);
     container.appendChild(row);
   }
 }

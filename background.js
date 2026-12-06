@@ -1237,11 +1237,12 @@ async function fetchCalendarWindowEvents(dayOffset = 0, _retried = false) {
   return { ok: true, connected: true, windowHours, dayOffset: Math.trunc(Number(dayOffset) || 0), events };
 }
 
-async function pushCalendarEventNextDay(event) {
+async function pushCalendarEventNextDay(event, days = 1) {
   const auth = await obtainGoogleCalendarToken({ interactive: true });
   if (!auth.ok) return { ok: false, error: auth.error };
 
-  const shifted = shiftEventByDays(event, 1);
+  const shiftDays = Math.max(1, Math.trunc(Number(days) || 1));
+  const shifted = shiftEventByDays(event, shiftDays);
   const url = `https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(event.id)}`;
   const resp = await fetch(url, {
     method: "PATCH",
@@ -1781,7 +1782,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
           break;
         }
         case "CALENDAR_PUSH_NEXT_DAY": {
-          const res = await pushCalendarEventNextDay(message.event);
+          const res = await pushCalendarEventNextDay(message.event, message.days || 1);
           sendResponse(res);
           break;
         }

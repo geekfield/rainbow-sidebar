@@ -871,7 +871,7 @@ html[data-glow="off"] .morph-icon {
 .cal-event-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   padding: 3px 5px;
   border-radius: 6px;
   min-width: 0;
@@ -915,7 +915,7 @@ html[data-glow="off"] .morph-icon {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   flex-shrink: 0;
-  min-width: 38px;
+  min-width: 24px;
 }
 
 .cal-event-row.now .cal-time {
@@ -938,7 +938,7 @@ html[data-glow="off"] .morph-icon {
   color: var(--tx-1);
   border: 1px solid var(--border-hairline);
   border-radius: 5px;
-  padding: 1px 6px;
+  padding: 1px 5px;
   font-size: 10px;
   font-weight: 650;
   font-family: inherit;
