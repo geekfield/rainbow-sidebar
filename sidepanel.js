@@ -32,6 +32,7 @@ import {
   unwrapTabUrl,
 } from "./lib/categorizer.js";
 import { formatCalendarHeaderLabel, formatEventTime } from "./lib/calendar.js";
+import { buildPinnedDockPlan } from "./lib/pinned.js";
 import { renderSafeMarkdown } from "./lib/markdown.js";
 import { getSettings, saveSettings } from "./lib/storage.js";
 
@@ -2469,179 +2470,72 @@ function showSyncedPinnedContextMenu(bm, clientX, clientY) {
 
 let pinnedBootstrapTriggered = false;
 const pinnedBookmarkByTabId = new Map();
+const autoSyncedLivePinNorms = new Set();
+let lastCanonicalOrderCleanedSig = "";
 
 /**
  * Render draggable, rearrangeable Arc-style Pinned Favorites Dock.
- * Merges live Chrome pinned tabs + cross-device synced Pinned Favorites from Chrome Bookmarks.
+ * Merges live Chrome pinned tabs + cross-device synced Pinned Favorites from Chrome Bookmarks
+ * using a single canonical slot plan so opening, closing, or navigating NEVER shifts tiles.
  */
 function renderPinnedDock() {
-  const pinnedTabs = state.openTabs
-    .filter((t) => t.pinned && matchesSearch(t.title, t.url))
-    .sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
-
+  const livePinnedTabs = state.openTabs.filter((t) => t.pinned);
   const allSyncedPinned = getSyncedPinnedBookmarks();
-  if (!pinnedBootstrapTriggered && allSyncedPinned.length === 0 && state.openTabs.some((t) => t.pinned)) {
+  if (!pinnedBootstrapTriggered && allSyncedPinned.length === 0 && livePinnedTabs.length > 0) {
     pinnedBootstrapTriggered = true;
     chrome.runtime
       .sendMessage({ type: "SYNC_PINNED_FAVORITE", action: "bootstrap" })
       .catch(() => {});
   }
 
-  // Prune closed tabs from pinnedBookmarkByTabId
-  const openPinnedIdSet = new Set(state.openTabs.filter((t) => t.pinned).map((t) => t.id));
-  for (const tid of pinnedBookmarkByTabId.keys()) {
-    if (!openPinnedIdSet.has(tid)) pinnedBookmarkByTabId.delete(tid);
-  }
-
-  // Match live pinned tabs against synced bookmarks by:
-  // 1) exact normalized URL, 2) tracked tabId -> original bookmark URL (survives redirects!),
-  // 3) 1-to-1 hostname fallback (e.g. mail.google.com/#inbox -> mail.google.com/#inbox/msg123)
-  const livePinnedNorms = new Set();
-  const unmatchedLiveHostCounts = new Map();
-  for (const t of state.openTabs) {
-    if (!t.pinned) continue;
-    const clean = unwrapTabUrl(t.url || t.pendingUrl || "");
-    if (clean) {
-      livePinnedNorms.add(normalizeUrlForDedup(clean));
-      const host = safeParseUrl(clean)?.hostname || "";
-      if (host) unmatchedLiveHostCounts.set(host, (unmatchedLiveHostCounts.get(host) || 0) + 1);
-    }
-    const origNorm = pinnedBookmarkByTabId.get(t.id);
-    if (origNorm) livePinnedNorms.add(origNorm);
-  }
-
-  // First pass: consume host counts for exact/tracked matches
-  const seenSyncedNorms = new Set();
-  const remainingAfterExact = [];
-  for (const bm of allSyncedPinned) {
-    const clean = unwrapTabUrl(bm.url || "");
-    if (!clean) continue;
-    const norm = normalizeUrlForDedup(clean);
-    if (seenSyncedNorms.has(norm)) continue;
-    seenSyncedNorms.add(norm);
-    if (livePinnedNorms.has(norm)) {
-      const host = safeParseUrl(clean)?.hostname || "";
-      if (host && (unmatchedLiveHostCounts.get(host) || 0) > 0) {
-        unmatchedLiveHostCounts.set(host, unmatchedLiveHostCounts.get(host) - 1);
-      }
-      continue;
-    }
-    remainingAfterExact.push({ bm, clean });
-  }
-
-  // Second pass: 1-to-1 hostname match for redirected live pinned tabs
-  const syncedOnlyPinned = [];
-  for (const { bm, clean } of remainingAfterExact) {
-    const host = safeParseUrl(clean)?.hostname || "";
-    if (host && (unmatchedLiveHostCounts.get(host) || 0) > 0) {
-      unmatchedLiveHostCounts.set(host, unmatchedLiveHostCounts.get(host) - 1);
-      continue;
-    }
-    if (matchesSearch(bm.title, clean)) {
-      syncedOnlyPinned.push(bm);
-    }
-  }
-
-  // Build one unified canonical order combining savedOrder + synced bookmark folder order
-  // so opening a synced tile, closing a live pinned tab, or navigating/redirecting inside
-  // a pinned tab NEVER shifts its position in the dock!
   const savedOrder = Array.isArray(state.settings.pinnedTabOrder) ? state.settings.pinnedTabOrder : [];
-  const effectiveOrder = [];
-  const seenOrder = new Set();
-  for (const u of savedOrder) {
-    if (u && !seenOrder.has(u)) {
-      seenOrder.add(u);
-      effectiveOrder.push(u);
-    }
-  }
-  for (const bm of allSyncedPinned) {
-    const clean = unwrapTabUrl(bm.url || "");
-    const norm = clean ? normalizeUrlForDedup(clean) : "";
-    if (norm && !seenOrder.has(norm)) {
-      seenOrder.add(norm);
-      effectiveOrder.push(norm);
-    }
-  }
-  const orderIndex = new Map(effectiveOrder.map((u, idx) => [u, idx]));
-  const claimedOrderSlots = new Set();
-  const hostToOrderSlots = new Map();
-  effectiveOrder.forEach((u, idx) => {
-    const h = safeParseUrl(u)?.hostname || "";
-    if (!h) return;
-    if (!hostToOrderSlots.has(h)) hostToOrderSlots.set(h, []);
-    hostToOrderSlots.get(h).push({ norm: u, idx });
+  const plan = buildPinnedDockPlan({
+    livePinnedTabs,
+    syncedBookmarks: allSyncedPinned,
+    savedOrder,
+    tabToBookmarkMap: pinnedBookmarkByTabId,
+    matchesSearch,
   });
 
-  const rawDockItems = [
-    ...pinnedTabs.map((tab) => {
+  // Auto-sync any live pinned tabs that aren't yet in ★ Pinned Favorites so every Chrome device
+  // signed into the same Google account sees the exact same pinned set.
+  if (allSyncedPinned.length > 0 && plan.unsyncedLiveTabs.length > 0) {
+    for (const tab of plan.unsyncedLiveTabs) {
       const cleanUrl = unwrapTabUrl(tab.url || tab.pendingUrl || "");
-      const currentNorm = normalizeUrlForDedup(cleanUrl) || String(tab.id);
-      const trackedNorm = pinnedBookmarkByTabId.get(tab.id) || "";
-      let canonicalNorm = currentNorm;
-      let orderPos = null;
-      if (orderIndex.has(currentNorm)) {
-        orderPos = orderIndex.get(currentNorm);
-        claimedOrderSlots.add(orderPos);
-        pinnedBookmarkByTabId.set(tab.id, currentNorm);
-      } else if (trackedNorm && orderIndex.has(trackedNorm)) {
-        canonicalNorm = trackedNorm;
-        orderPos = orderIndex.get(trackedNorm);
-        claimedOrderSlots.add(orderPos);
-      }
-      return {
-        kind: "live",
-        tab,
-        cleanUrl,
-        norm: canonicalNorm,
-        orderPos,
-        fallbackIdx: tab.index ?? 0,
-      };
-    }),
-    ...syncedOnlyPinned.map((bm, i) => {
-      const cleanUrl = unwrapTabUrl(bm.url || "");
-      const norm = normalizeUrlForDedup(cleanUrl) || bm.id;
-      let orderPos = null;
-      if (orderIndex.has(norm)) {
-        orderPos = orderIndex.get(norm);
-        claimedOrderSlots.add(orderPos);
-      }
-      return {
-        kind: "synced",
-        bm,
-        cleanUrl,
-        norm,
-        orderPos,
-        fallbackIdx: 1000 + i,
-      };
-    }),
-  ];
-
-  // Second pass: match navigated/redirected live pinned tabs to their unclaimed hostname slot in savedOrder
-  for (const item of rawDockItems) {
-    if (item.orderPos !== null) continue;
-    const h = safeParseUrl(item.cleanUrl)?.hostname || "";
-    const slots = h ? hostToOrderSlots.get(h) : null;
-    if (!slots) continue;
-    const match = slots.find((s) => !claimedOrderSlots.has(s.idx));
-    if (match) {
-      item.orderPos = match.idx;
-      item.norm = match.norm;
-      claimedOrderSlots.add(match.idx);
-      if (item.kind === "live" && item.tab?.id !== undefined) {
-        pinnedBookmarkByTabId.set(item.tab.id, match.norm);
-      }
+      if (!isArchivableUrl(cleanUrl)) continue;
+      const norm = normalizeUrlForDedup(cleanUrl);
+      if (!norm || autoSyncedLivePinNorms.has(norm)) continue;
+      autoSyncedLivePinNorms.add(norm);
+      chrome.runtime
+        .sendMessage({
+          type: "SYNC_PINNED_FAVORITE",
+          action: "upsert",
+          url: cleanUrl,
+          title: tab.title || cleanUrl,
+        })
+        .catch(() => {});
     }
   }
 
-  const dockItems = rawDockItems;
-  if (orderIndex.size > 0) {
-    dockItems.sort((a, b) => {
-      const ia = a.orderPos !== null ? a.orderPos : 10000 + a.fallbackIdx;
-      const ib = b.orderPos !== null ? b.orderPos : 10000 + b.fallbackIdx;
-      return ia - ib;
-    });
+  // Self-heal stale/navigated URLs out of pinnedTabOrder and sync canonical order to Account Bookmarks
+  // so every Chrome device signed into the account renders the exact same pinned order.
+  if (plan.orderWasDirty && allSyncedPinned.length > 0) {
+    const cleanSig = plan.canonicalOrder.join("|");
+    if (cleanSig && cleanSig !== lastCanonicalOrderCleanedSig) {
+      lastCanonicalOrderCleanedSig = cleanSig;
+      state.settings.pinnedTabOrder = plan.canonicalOrder.slice();
+      saveSettings({ pinnedTabOrder: plan.canonicalOrder }).catch(() => {});
+      chrome.runtime
+        .sendMessage({
+          type: "SYNC_PINNED_FAVORITE",
+          action: "reorder",
+          orderedUrls: plan.canonicalOrder,
+        })
+        .catch(() => {});
+    }
   }
 
+  const dockItems = plan.dockItems;
   const totalCount = dockItems.length;
   const showDock =
     totalCount > 0 &&
@@ -2655,7 +2549,7 @@ function renderPinnedDock() {
   els.pinnedCount.textContent = String(totalCount);
   els.pinnedGrid.innerHTML = "";
 
-  const currentDockOrder = dockItems.map((it) => it.norm);
+  const currentDockOrder = plan.canonicalOrder;
 
   const handlePinnedTileReorderDrop = async (e, targetItem, tile) => {
     e.preventDefault();

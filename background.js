@@ -27,6 +27,11 @@ import {
   shiftEventByDays,
 } from "./lib/calendar.js";
 import {
+  findPreferredSyncedRootFolder,
+  matchBookmarksForReorder,
+  pickPreferredOtherBookmarksParent,
+} from "./lib/pinned.js";
+import {
   getLastSweepSummary,
   getLastUndoBatch,
   getLocalSecrets,
@@ -169,16 +174,10 @@ async function touchTab(tabId, url, timestamp = Date.now()) {
 
 async function findOrCreateRootFolder(rootFolderName) {
   const tree = await chrome.bookmarks.getTree();
-  const existing = findFolderByName(tree, rootFolderName);
+  const existing = findPreferredSyncedRootFolder(tree, rootFolderName, PINNED_BOOKMARK_FOLDER_NAME);
   if (existing) return existing;
 
-  const rootChildren = tree[0]?.children || [];
-  const otherBookmarks =
-    rootChildren.find((n) => n.id === "2") ||
-    rootChildren.find((n) => /other/i.test(n.title || "")) ||
-    rootChildren[1] ||
-    rootChildren[0];
-
+  const otherBookmarks = pickPreferredOtherBookmarksParent(tree);
   const parentId = otherBookmarks ? otherBookmarks.id : "1";
   return chrome.bookmarks.create({
     parentId,
@@ -317,21 +316,11 @@ async function reorderSyncedPinnedBookmarks(orderedUrls = []) {
   const settings = await getSettings();
   const folder = await findOrCreatePinnedFolder(settings.rootFolderName);
   const children = await chrome.bookmarks.getChildren(folder.id).catch(() => []);
-  const byNorm = new Map();
-  for (const child of children) {
-    if (!child.url) continue;
-    const norm = normalizeUrlForDedup(unwrapTabUrl(child.url));
-    if (!byNorm.has(norm)) byNorm.set(norm, child);
-  }
+  const orderedIds = matchBookmarksForReorder(children, orderedUrls);
   let targetIndex = 0;
-  for (const u of orderedUrls) {
-    const norm = normalizeUrlForDedup(unwrapTabUrl(u || ""));
-    const bm = byNorm.get(norm);
-    if (bm) {
-      await chrome.bookmarks.move(bm.id, { parentId: folder.id, index: targetIndex }).catch(() => {});
-      byNorm.delete(norm);
-      targetIndex += 1;
-    }
+  for (const id of orderedIds) {
+    await chrome.bookmarks.move(id, { parentId: folder.id, index: targetIndex }).catch(() => {});
+    targetIndex += 1;
   }
   await snapshotPinnedFavoritesBackup(folder.id);
   return { reordered: targetIndex };
