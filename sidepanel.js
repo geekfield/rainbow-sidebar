@@ -2494,14 +2494,30 @@ function renderPinnedDock() {
     }
   }
 
-  // Build one unified ordered list of pinned dock items (live + synced-only)
-  // honoring state.settings.pinnedTabOrder so navigating/redirecting inside a pinned tab
-  // NEVER causes it to jump to the end of the dock!
+  // Build one unified canonical order combining savedOrder + synced bookmark folder order
+  // so opening a synced tile, closing a live pinned tab, or navigating/redirecting inside
+  // a pinned tab NEVER shifts its position in the dock!
   const savedOrder = Array.isArray(state.settings.pinnedTabOrder) ? state.settings.pinnedTabOrder : [];
-  const orderIndex = new Map(savedOrder.map((u, idx) => [u, idx]));
+  const effectiveOrder = [];
+  const seenOrder = new Set();
+  for (const u of savedOrder) {
+    if (u && !seenOrder.has(u)) {
+      seenOrder.add(u);
+      effectiveOrder.push(u);
+    }
+  }
+  for (const bm of allSyncedPinned) {
+    const clean = unwrapTabUrl(bm.url || "");
+    const norm = clean ? normalizeUrlForDedup(clean) : "";
+    if (norm && !seenOrder.has(norm)) {
+      seenOrder.add(norm);
+      effectiveOrder.push(norm);
+    }
+  }
+  const orderIndex = new Map(effectiveOrder.map((u, idx) => [u, idx]));
   const claimedOrderSlots = new Set();
   const hostToOrderSlots = new Map();
-  savedOrder.forEach((u, idx) => {
+  effectiveOrder.forEach((u, idx) => {
     const h = safeParseUrl(u)?.hostname || "";
     if (!h) return;
     if (!hostToOrderSlots.has(h)) hostToOrderSlots.set(h, []);
@@ -2756,7 +2772,11 @@ function renderPinnedDock() {
       tile.addEventListener("click", async () => {
         if (tile.disabled) return;
         tile.disabled = true;
-        const bmNorm = normalizeUrlForDedup(unwrapTabUrl(bm.url || ""));
+        const bmNorm = item.norm || normalizeUrlForDedup(unwrapTabUrl(bm.url || ""));
+        if (!savedOrder.includes(bmNorm)) {
+          state.settings.pinnedTabOrder = currentDockOrder.slice();
+          saveSettings({ pinnedTabOrder: state.settings.pinnedTabOrder }).catch(() => {});
+        }
         const created = await chrome.tabs.create({ url: bm.url, pinned: true, active: true }).catch(() => null);
         if (created?.id !== undefined && bmNorm) {
           pinnedBookmarkByTabId.set(created.id, bmNorm);
