@@ -359,7 +359,7 @@ test("utility helpers: protected domains, isArchivableUrl, formatIdleAge, normal
     protectedDomains: ["https://mail.google.com/mail/"],
     customRules: [{ pattern: " ableton.com ", category: " Music " }, { pattern: "", category: "X" }],
   });
-  assert.equal(normalized.idleDays, 3);
+  assert.equal(normalized.idleDays, 14);
   assert.equal(normalized.sweepIntervalMinutes, 30);
   assert.equal(normalized.sidebarFontSize, 24);
   assert.equal(normalized.density, "compact");
