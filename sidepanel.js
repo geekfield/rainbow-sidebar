@@ -5269,7 +5269,9 @@ function renderOpenTabsSectionInner() {
 
     const header = document.createElement("div");
     header.className = "folder-header";
-    header.title = "Tabs from previous days — automatically organized into permanent folders every 3 days";
+    const idleDays = state.settings.idleDays || 14;
+    const idleLabel = idleDays === 14 ? "2 weeks" : `${idleDays} day${idleDays === 1 ? "" : "s"}`;
+    header.title = `Tabs from previous days — stay here for ${idleLabel}, then move to permanent folders`;
 
     const dot = document.createElement("span");
     dot.className = "folder-dot";
