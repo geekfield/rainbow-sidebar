@@ -1450,6 +1450,17 @@ function getVisitCountForUrl(url) {
   return Number(state.urlVisitCounts?.[normalizeUrlForDedup(url)]) || 0;
 }
 
+function isCommandDashboardTab(tab) {
+  const url = unwrapTabUrl(tab?.url || tab?.pendingUrl || "");
+  if (!url) return false;
+  const homeUrl = chrome.runtime?.getURL ? chrome.runtime.getURL("home.html") : "";
+  return (
+    (homeUrl && (url === homeUrl || url.startsWith(`${homeUrl}?`) || url.startsWith(`${homeUrl}#`))) ||
+    url === "chrome://newtab/" ||
+    url === "chrome://newtab"
+  );
+}
+
 function renderAll() {
   const scrollArea = document.getElementById("scroll-area");
   const prevScrollTop = scrollArea ? scrollArea.scrollTop : 0;
@@ -1458,12 +1469,15 @@ function renderAll() {
   renderRailSpacesStack();
   renderRailAppsPage();
   renderSpacePins();
+  const dashOpen = state.openTabs.some((t) => isCommandDashboardTab(t));
+  const dashActive = state.openTabs.some((t) => t.active && isCommandDashboardTab(t));
   if (els.dashboardBtn) {
-    const homeUrl = chrome.runtime.getURL("home.html");
-    const dashActive = state.openTabs.some(
-      (t) => t.active && (t.url === homeUrl || t.url === "chrome://newtab/" || t.url === "chrome://newtab")
-    );
     els.dashboardBtn.classList.toggle("active-dashboard", dashActive);
+    els.dashboardBtn.classList.toggle("is-open", dashOpen);
+  }
+  if (els.railHomeBtn) {
+    els.railHomeBtn.classList.toggle("active-dashboard", dashActive);
+    els.railHomeBtn.classList.toggle("is-open", dashOpen);
   }
   renderFooter();
   renderPinnedDock();
@@ -4567,7 +4581,9 @@ function renderOpenTabsSectionInner() {
     return { tab, lastAccessed, displayTs, displayIdleMs, visitCount, idleMs, stale, isProtected };
   });
 
-  els.tabCountOpen.textContent = String(state.openTabs.length);
+  els.tabCountOpen.textContent = String(
+    state.openTabs.filter((t) => !isCommandDashboardTab(t)).length
+  );
   els.tabCountStale.textContent = String(staleCount);
   els.tabCountStale.classList.toggle("has-items", staleCount > 0);
   if (staleCount > 0) {
@@ -4595,6 +4611,7 @@ function renderOpenTabsSectionInner() {
   );
 
   let filtered = enriched.filter(({ tab, stale }) => {
+    if (isCommandDashboardTab(tab)) return false;
     if (!matchesSearch(tab.title, tab.url)) return false;
     if (state.activeFilter === "stale") return stale;
     if ((state.activeFilter === "all" || state.activeFilter === "open") && tab.pinned) {
@@ -6181,9 +6198,7 @@ els.railPinActiveBtn?.addEventListener("contextmenu", (e) => {
 });
 els.dashboardBtn?.addEventListener("click", async () => {
   const homeUrl = chrome.runtime.getURL("home.html");
-  const existing = state.openTabs.find(
-    (t) => t.url === homeUrl || t.url === "chrome://newtab/" || t.url === "chrome://newtab"
-  );
+  const existing = state.openTabs.find((t) => isCommandDashboardTab(t));
   if (existing) {
     await chrome.tabs.update(existing.id, { active: true });
     if (existing.windowId !== undefined) {

@@ -1314,11 +1314,22 @@ html[data-glow="off"] .organize-btn {
   transform: translateY(-0.5px);
   box-shadow:
     0 2px 10px rgba(0, 0, 0, 0.18),
-    0 0 8px rgba(176, 152, 240, 0.12);
+    0 0 10px rgba(176, 152, 240, 0.2);
 }
 
-.dashboard-tab-btn:hover::before {
-  opacity: var(--dash-btn-sheen-hover, 0.06);
+.dashboard-tab-btn:hover::before,
+.dashboard-tab-btn.active-dashboard::before {
+  opacity: var(--dash-btn-sheen-hover, 0.08);
+}
+
+.dashboard-tab-btn.active-dashboard {
+  font-weight: 640;
+}
+
+.rail-orb-btn.active-dashboard {
+  box-shadow:
+    0 0 0 1.5px rgba(176, 152, 240, 0.65),
+    0 0 12px rgba(176, 152, 240, 0.35);
 }
 
 .dashboard-tab-btn .morph-icon-dashboard {
