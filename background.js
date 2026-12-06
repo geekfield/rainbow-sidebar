@@ -200,8 +200,23 @@ function findFolderByName(nodes, targetName) {
   return null;
 }
 
-// --- Cross-Device Synced Pinned Favorites (backed by Chrome Bookmarks) ---
+// --- Cross-Device Synced Pinned Favorites (backed by Chrome Bookmarks + local backup) ---
+const PINNED_BACKUP_KEY = "rainbowPinnedFavoritesBackup";
 let pinnedSyncQueue = Promise.resolve();
+
+async function snapshotPinnedFavoritesBackup(folderId, { allowEmpty = false } = {}) {
+  try {
+    const children = await chrome.bookmarks.getChildren(folderId).catch(() => []);
+    const entries = children
+      .filter((c) => Boolean(c.url))
+      .map((c) => ({ title: c.title || c.url, url: c.url }));
+    if (entries.length > 0 || allowEmpty) {
+      await chrome.storage.local.set({ [PINNED_BACKUP_KEY]: entries });
+    }
+  } catch {
+    // Non-fatal
+  }
+}
 
 function enqueuePinnedSync(taskFn) {
   pinnedSyncQueue = pinnedSyncQueue
@@ -243,6 +258,7 @@ async function upsertSyncedPinnedBookmark(rawUrl, rawTitle = "") {
     if (cleanTitle && existing.title !== cleanTitle) {
       await chrome.bookmarks.update(existing.id, { title: cleanTitle }).catch(() => {});
     }
+    await snapshotPinnedFavoritesBackup(folder.id);
     return { updated: true, id: existing.id };
   }
   const created = await chrome.bookmarks.create({
@@ -250,6 +266,7 @@ async function upsertSyncedPinnedBookmark(rawUrl, rawTitle = "") {
     title: cleanTitle,
     url: cleanUrl,
   });
+  await snapshotPinnedFavoritesBackup(folder.id);
   return { created: true, id: created.id };
 }
 
@@ -266,6 +283,9 @@ async function removeSyncedPinnedBookmark(rawUrl) {
       await chrome.bookmarks.remove(child.id).catch(() => {});
       removed += 1;
     }
+  }
+  if (removed > 0) {
+    await snapshotPinnedFavoritesBackup(folder.id, { allowEmpty: true });
   }
   return { removed };
 }
@@ -286,6 +306,7 @@ async function replaceSyncedPinnedBookmark(oldUrl, newUrl, newTitle = "") {
     await chrome.bookmarks
       .update(existing.id, { url: cleanNew, title: cleanTitle })
       .catch(() => {});
+    await snapshotPinnedFavoritesBackup(folder.id);
     return { replaced: true, id: existing.id };
   }
   return upsertSyncedPinnedBookmark(cleanNew, cleanTitle);
@@ -312,6 +333,7 @@ async function reorderSyncedPinnedBookmarks(orderedUrls = []) {
       targetIndex += 1;
     }
   }
+  await snapshotPinnedFavoritesBackup(folder.id);
   return { reordered: targetIndex };
 }
 
@@ -321,26 +343,43 @@ async function bootstrapPinnedFavoritesIfEmpty() {
     const folder = await findOrCreatePinnedFolder(settings.rootFolderName);
     const children = await chrome.bookmarks.getChildren(folder.id).catch(() => []);
     if (children.some((c) => Boolean(c.url))) {
+      await snapshotPinnedFavoritesBackup(folder.id);
       return { bootstrapped: 0, existing: children.length };
     }
     const pinnedTabs = await chrome.tabs.query({ pinned: true }).catch(() => []);
     pinnedTabs.sort((a, b) => (a.windowId - b.windowId) || ((a.index ?? 0) - (b.index ?? 0)));
+    const backupRes = await chrome.storage.local.get(PINNED_BACKUP_KEY).catch(() => ({}));
+    const backupEntries = Array.isArray(backupRes?.[PINNED_BACKUP_KEY])
+      ? backupRes[PINNED_BACKUP_KEY]
+      : [];
     const seen = new Set();
     let added = 0;
-    for (const tab of pinnedTabs) {
-      const cleanUrl = unwrapTabUrl(tab.url || tab.pendingUrl || "");
-      if (!isArchivableUrl(cleanUrl)) continue;
-      const norm = normalizeUrlForDedup(cleanUrl);
+    const candidates = [
+      ...pinnedTabs.map((tab) => ({
+        url: unwrapTabUrl(tab.url || tab.pendingUrl || ""),
+        title: cleanSuspendedTitle(tab.title || ""),
+      })),
+      ...backupEntries.map((entry) => ({
+        url: unwrapTabUrl(entry?.url || ""),
+        title: cleanSuspendedTitle(entry?.title || ""),
+      })),
+    ];
+    for (const item of candidates) {
+      if (!isArchivableUrl(item.url)) continue;
+      const norm = normalizeUrlForDedup(item.url);
       if (seen.has(norm)) continue;
       seen.add(norm);
       await chrome.bookmarks
         .create({
           parentId: folder.id,
-          title: cleanSuspendedTitle(tab.title || "") || cleanUrl,
-          url: cleanUrl,
+          title: item.title || item.url,
+          url: item.url,
         })
         .catch(() => {});
       added += 1;
+    }
+    if (added > 0) {
+      await snapshotPinnedFavoritesBackup(folder.id);
     }
     return { bootstrapped: added };
   });
@@ -1409,6 +1448,10 @@ chrome.runtime.onInstalled.addListener(() => {
 
 chrome.runtime.onStartup.addListener(() => {
   initExtension();
+  // Re-check after session restore finishes so newly restored pinned tabs or local backups aren't missed
+  setTimeout(() => {
+    bootstrapPinnedFavoritesIfEmpty().catch(() => {});
+  }, 4000);
 });
 
 chrome.alarms.onAlarm.addListener((alarm) => {

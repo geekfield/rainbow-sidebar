@@ -2339,16 +2339,38 @@ async function showPinnedContextMenu(tab, clientX, clientY) {
 
 /**
  * Read cross-device synced Pinned Favorites stored under <RootFolder> / ★ Pinned Favorites.
+ * Scans all matching root folders (both Account Bookmarks and Local Bookmarks) so an empty
+ * local folder can never shadow synced account bookmarks.
  */
 function getSyncedPinnedBookmarks() {
-  const rootFolder = findFolderByName(state.bookmarksTree, state.settings.rootFolderName);
-  if (!rootFolder?.children?.length) return [];
-  const needle = PINNED_BOOKMARK_FOLDER_NAME.trim().toLowerCase();
-  const pinnedFolder = rootFolder.children.find(
-    (c) => !c.url && (c.title || "").trim().toLowerCase() === needle
-  );
-  if (!pinnedFolder?.children?.length) return [];
-  return pinnedFolder.children.filter((c) => Boolean(c.url));
+  const rootNeedle = (state.settings.rootFolderName || "").trim().toLowerCase();
+  const pinnedNeedle = PINNED_BOOKMARK_FOLDER_NAME.trim().toLowerCase();
+  const results = [];
+  const seen = new Set();
+
+  function walk(nodes) {
+    for (const node of nodes || []) {
+      if (!node.url && (node.title || "").trim().toLowerCase() === rootNeedle) {
+        for (const child of node.children || []) {
+          if (!child.url && (child.title || "").trim().toLowerCase() === pinnedNeedle) {
+            for (const bm of child.children || []) {
+              if (!bm.url) continue;
+              const norm = normalizeUrlForDedup(unwrapTabUrl(bm.url));
+              if (seen.has(norm)) continue;
+              seen.add(norm);
+              results.push(bm);
+            }
+          }
+        }
+      }
+      if (node.children?.length) {
+        walk(node.children);
+      }
+    }
+  }
+
+  walk(state.bookmarksTree);
+  return results;
 }
 
 function showSyncedPinnedContextMenu(bm, clientX, clientY) {
