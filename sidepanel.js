@@ -1454,8 +1454,82 @@ function setRailView(view) {
   state.railView = view || "feed";
   syncRailIndicators();
   renderAll();
+  resetScrollToTop();
+}
+
+let lockedScrollTop = 0;
+let scrollLockDepth = 0;
+let scrollRestorePending = false;
+let scrollRestoreRaf1 = 0;
+let scrollRestoreRaf2 = 0;
+
+function initScrollLockTracker() {
   const scrollArea = document.getElementById("scroll-area");
+  if (!scrollArea || scrollArea.dataset.scrollLockBound === "1") return;
+  scrollArea.dataset.scrollLockBound = "1";
+  scrollArea.addEventListener(
+    "scroll",
+    () => {
+      if (scrollLockDepth === 0 && !scrollRestorePending) {
+        lockedScrollTop = scrollArea.scrollTop;
+      }
+    },
+    { passive: true }
+  );
+}
+
+function resetScrollToTop() {
+  const scrollArea = document.getElementById("scroll-area");
+  if (scrollRestoreRaf1) cancelAnimationFrame(scrollRestoreRaf1);
+  if (scrollRestoreRaf2) cancelAnimationFrame(scrollRestoreRaf2);
+  scrollRestoreRaf1 = 0;
+  scrollRestoreRaf2 = 0;
+  scrollRestorePending = false;
+  lockedScrollTop = 0;
   if (scrollArea) scrollArea.scrollTop = 0;
+}
+
+function withPreservedScroll(fn) {
+  initScrollLockTracker();
+  const scrollArea = document.getElementById("scroll-area");
+  if (scrollLockDepth === 0 && scrollArea && !scrollRestorePending) {
+    lockedScrollTop = scrollArea.scrollTop;
+  }
+  const targetScroll = lockedScrollTop;
+  scrollLockDepth += 1;
+  try {
+    return fn();
+  } finally {
+    scrollLockDepth = Math.max(0, scrollLockDepth - 1);
+    if (scrollLockDepth === 0 && scrollArea) {
+      if (scrollRestoreRaf1) cancelAnimationFrame(scrollRestoreRaf1);
+      if (scrollRestoreRaf2) cancelAnimationFrame(scrollRestoreRaf2);
+      scrollRestorePending = true;
+      scrollArea.scrollTop = targetScroll;
+      scrollRestoreRaf1 = requestAnimationFrame(() => {
+        scrollRestoreRaf1 = 0;
+        scrollArea.scrollTop = targetScroll;
+        scrollRestoreRaf2 = requestAnimationFrame(() => {
+          scrollRestoreRaf2 = 0;
+          scrollArea.scrollTop = targetScroll;
+          lockedScrollTop = scrollArea.scrollTop;
+          scrollRestorePending = false;
+        });
+      });
+    }
+  }
+}
+
+function protectRowActionButton(btn) {
+  btn.draggable = false;
+  btn.addEventListener("dragstart", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+  });
+  btn.addEventListener("mousedown", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+  });
 }
 
 function getVisitCountForUrl(url) {
@@ -1475,82 +1549,76 @@ function isCommandDashboardTab(tab) {
 }
 
 function renderAll() {
-  const scrollArea = document.getElementById("scroll-area");
-  const prevScrollTop = scrollArea ? scrollArea.scrollTop : 0;
-  applySpaceTheme();
-  renderSpacesBar();
-  renderRailSpacesStack();
-  renderRailAppsPage();
-  renderSpacePins();
-  const dashOpen = state.openTabs.some((t) => isCommandDashboardTab(t));
-  const dashActive = state.openTabs.some((t) => t.active && isCommandDashboardTab(t));
-  if (els.dashboardBtn) {
-    els.dashboardBtn.classList.toggle("active-dashboard", dashActive);
-    els.dashboardBtn.classList.toggle("is-open", dashOpen);
-  }
-  if (els.railHomeBtn) {
-    els.railHomeBtn.classList.toggle("active-dashboard", dashActive);
-    els.railHomeBtn.classList.toggle("is-open", dashOpen);
-  }
-  renderFooter();
-  renderPinnedDock();
-  renderTodoSection();
-  renderRailTodosSubpage();
-  renderOpenTabsSection();
-  const activeSpaceId = getActiveSpace().id;
-  const inSpecificSpace = activeSpaceId !== "all";
+  withPreservedScroll(() => {
+    applySpaceTheme();
+    renderSpacesBar();
+    renderRailSpacesStack();
+    renderRailAppsPage();
+    renderSpacePins();
+    const dashOpen = state.openTabs.some((t) => isCommandDashboardTab(t));
+    const dashActive = state.openTabs.some((t) => t.active && isCommandDashboardTab(t));
+    if (els.dashboardBtn) {
+      els.dashboardBtn.classList.toggle("active-dashboard", dashActive);
+      els.dashboardBtn.classList.toggle("is-open", dashOpen);
+    }
+    if (els.railHomeBtn) {
+      els.railHomeBtn.classList.toggle("active-dashboard", dashActive);
+      els.railHomeBtn.classList.toggle("is-open", dashOpen);
+    }
+    renderFooter();
+    renderPinnedDock();
+    renderTodoSection();
+    renderRailTodosSubpage();
+    renderOpenTabsSection();
+    const activeSpaceId = getActiveSpace().id;
+    const inSpecificSpace = activeSpaceId !== "all";
 
-  // Deduplicate bookmarks against already-open tabs in "All" view (and across bookmark sections
-  // in every view) EXCEPT tabs opened from a folder — those stay in their folder!
-  const excludeUrls = new Set();
-  const dedupAgainstOpen = isRailLayout()
-    ? state.railView === "feed"
-    : state.activeFilter === "all";
-  if (dedupAgainstOpen) {
-    for (const t of state.openTabs) {
-      if (state.folderOpenedTabIds.has(t.id)) continue;
-      if (t?.url && isArchivableUrl(t.url)) {
-        const norm = normalizeUrlForDedup(t.url);
-        if (!state.folderOpenedUrls.has(norm)) {
-          excludeUrls.add(norm);
+    // Deduplicate bookmarks against already-open tabs in "All" view (and across bookmark sections
+    // in every view) EXCEPT tabs opened from a folder — those stay in their folder!
+    const excludeUrls = new Set();
+    const dedupAgainstOpen = isRailLayout()
+      ? state.railView === "feed"
+      : state.activeFilter === "all";
+    if (dedupAgainstOpen) {
+      for (const t of state.openTabs) {
+        if (state.folderOpenedTabIds.has(t.id)) continue;
+        if (t?.url && isArchivableUrl(t.url)) {
+          const norm = normalizeUrlForDedup(t.url);
+          if (!state.folderOpenedUrls.has(norm)) {
+            excludeUrls.add(norm);
+          }
         }
       }
     }
-  }
 
-  const autoTabsCount = renderBookmarkTreeSection({
-    rootName: state.settings.rootFolderName,
-    container: els.bookmarksList,
-    countEl: els.bookmarksCount,
-    sectionEl: els.sectionBookmarks,
-    emptyText: inSpecificSpace
-      ? `No ${getActiveSpace().displayName} folders yet. Click + Folder or right-click any folder to move it here.`
-      : `No bookmarks in Saved Folders yet. Click Organize All Tabs or wait for the ${state.settings.idleDays}d sweep.`,
-    defaultFoldersCollapsed: false,
-    hideIfMissing: false,
-    excludeUrls,
-  });
-  const arcCount = renderBookmarkTreeSection({
-    rootName: ARC_IMPORT_ROOT_NAME,
-    container: els.arcList,
-    countEl: els.arcCount,
-    sectionEl: els.sectionArc,
-    emptyText: "",
-    defaultFoldersCollapsed: true,
-    hideIfMissing: true,
-    excludeUrls,
-  });
-  els.tabCountBookmarks.textContent = formatCompactCount(autoTabsCount + arcCount);
-  els.tabCountBookmarks.title = `${autoTabsCount + arcCount} saved bookmarks`;
-  renderDevicesSection();
-  applySectionVisibility();
-  syncRailIndicators();
-  if (scrollArea) {
-    scrollArea.scrollTop = prevScrollTop;
-    requestAnimationFrame(() => {
-      if (scrollArea) scrollArea.scrollTop = prevScrollTop;
+    const autoTabsCount = renderBookmarkTreeSection({
+      rootName: state.settings.rootFolderName,
+      container: els.bookmarksList,
+      countEl: els.bookmarksCount,
+      sectionEl: els.sectionBookmarks,
+      emptyText: inSpecificSpace
+        ? `No ${getActiveSpace().displayName} folders yet. Click + Folder or right-click any folder to move it here.`
+        : `No bookmarks in Saved Folders yet. Click Organize All Tabs or wait for the ${state.settings.idleDays}d sweep.`,
+      defaultFoldersCollapsed: false,
+      hideIfMissing: false,
+      excludeUrls,
     });
-  }
+    const arcCount = renderBookmarkTreeSection({
+      rootName: ARC_IMPORT_ROOT_NAME,
+      container: els.arcList,
+      countEl: els.arcCount,
+      sectionEl: els.sectionArc,
+      emptyText: "",
+      defaultFoldersCollapsed: true,
+      hideIfMissing: true,
+      excludeUrls,
+    });
+    els.tabCountBookmarks.textContent = formatCompactCount(autoTabsCount + arcCount);
+    els.tabCountBookmarks.title = `${autoTabsCount + arcCount} saved bookmarks`;
+    renderDevicesSection();
+    applySectionVisibility();
+    syncRailIndicators();
+  });
 }
 
 function applySectionVisibility() {
@@ -1818,11 +1886,10 @@ function optimisticRemoveTab(tabId) {
   const before = state.openTabs.length;
   state.openTabs = state.openTabs.filter((t) => t.id !== tabId);
   if (state.openTabs.length !== before) {
-    const scrollArea = document.getElementById("scroll-area");
-    const prevScrollTop = scrollArea ? scrollArea.scrollTop : 0;
-    renderPinnedDock();
-    renderOpenTabsSection();
-    if (scrollArea) scrollArea.scrollTop = prevScrollTop;
+    withPreservedScroll(() => {
+      renderPinnedDock();
+      renderOpenTabsSection();
+    });
   }
 }
 
@@ -2988,8 +3055,11 @@ function renderTodoSection() {
     doneBtn.type = "button";
     doneBtn.textContent = "✓";
     doneBtn.title = "Mark done (remove from To-Do)";
+    protectRowActionButton(doneBtn);
     doneBtn.addEventListener("click", async (e) => {
+      e.preventDefault();
       e.stopPropagation();
+      doneBtn.blur();
       await removeTodoItem(bm);
     });
     actions.appendChild(doneBtn);
@@ -4184,8 +4254,11 @@ function renderBookmarkTreeSection({
         delBtn.title = liveTab
           ? "Close open tab (keeps bookmark in folder)"
           : "Remove bookmark";
+        protectRowActionButton(delBtn);
         delBtn.addEventListener("click", async (e) => {
+          e.preventDefault();
           e.stopPropagation();
+          delBtn.blur();
           // Arc behavior: if this folder bookmark is currently OPEN, × closes the live tab
           // and keeps the bookmark in the folder!
           if (liveTab?.id !== undefined) {
@@ -4209,7 +4282,7 @@ function renderBookmarkTreeSection({
             await fetchAllData();
             return;
           }
-          row.remove();
+          withPreservedScroll(() => row.remove());
           if (parentId) {
             pushUndoAction(
               `Remove bookmark "${title.slice(0, 28)}"`,
@@ -4341,18 +4414,9 @@ function renderBookmarkTreeSection({
 }
 
 function renderOpenTabsSection() {
-  const scrollArea = document.getElementById("scroll-area");
-  const prevScrollTop = scrollArea ? scrollArea.scrollTop : 0;
-  try {
+  withPreservedScroll(() => {
     renderOpenTabsSectionInner();
-  } finally {
-    if (scrollArea) {
-      scrollArea.scrollTop = prevScrollTop;
-      requestAnimationFrame(() => {
-        if (scrollArea) scrollArea.scrollTop = prevScrollTop;
-      });
-    }
-  }
+  });
 }
 
 function renderOpenTabsSectionInner() {
@@ -4691,8 +4755,11 @@ function renderOpenTabsSectionInner() {
       closeRemoteBtn.type = "button";
       closeRemoteBtn.textContent = "×";
       closeRemoteBtn.title = `Close this tab on ${deviceName || deviceTag}`;
+      protectRowActionButton(closeRemoteBtn);
       closeRemoteBtn.addEventListener("click", async (e) => {
+        e.preventDefault();
         e.stopPropagation();
+        closeRemoteBtn.blur();
         row.style.opacity = "0.3";
         row.style.pointerEvents = "none";
         const res = await chrome.runtime
@@ -4885,6 +4952,7 @@ function renderOpenTabsSectionInner() {
     closeBtn.type = "button";
     closeBtn.textContent = "×";
     closeBtn.title = "Close tab";
+    protectRowActionButton(closeBtn);
     closeBtn.addEventListener("click", async (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -5338,8 +5406,11 @@ function renderDevicesSection() {
         closeRemoteBtn.type = "button";
         closeRemoteBtn.textContent = "×";
         closeRemoteBtn.title = `Close this tab on ${device.deviceName || "other Mac"}`;
+        protectRowActionButton(closeRemoteBtn);
         closeRemoteBtn.addEventListener("click", async (e) => {
+          e.preventDefault();
           e.stopPropagation();
+          closeRemoteBtn.blur();
           row.style.opacity = "0.35";
           row.style.pointerEvents = "none";
           const res = await chrome.runtime
@@ -5639,7 +5710,7 @@ document.querySelectorAll(".filter-pill").forEach((pill) => {
     pill.classList.add("active");
     state.activeFilter = pill.dataset.filter || "all";
     renderAll();
-    document.getElementById("scroll-area").scrollTop = 0;
+    resetScrollToTop();
   });
 });
 
@@ -6270,7 +6341,33 @@ document.querySelectorAll(".arc-collapse-btn").forEach((btn) => {
 });
 
 let refreshDebounce = null;
+let pointerDownInPanel = false;
+let deferredRefreshAfterPointer = false;
+
+window.addEventListener(
+  "pointerdown",
+  () => {
+    pointerDownInPanel = true;
+  },
+  true
+);
+const releasePointerRefreshLock = () => {
+  if (!pointerDownInPanel) return;
+  pointerDownInPanel = false;
+  if (deferredRefreshAfterPointer) {
+    deferredRefreshAfterPointer = false;
+    scheduleRefresh();
+  }
+};
+window.addEventListener("pointerup", releasePointerRefreshLock, true);
+window.addEventListener("pointercancel", releasePointerRefreshLock, true);
+window.addEventListener("blur", releasePointerRefreshLock);
+
 function scheduleRefresh() {
+  if (pointerDownInPanel) {
+    deferredRefreshAfterPointer = true;
+    return;
+  }
   clearTimeout(refreshDebounce);
   refreshDebounce = setTimeout(fetchAllData, 150);
 }
