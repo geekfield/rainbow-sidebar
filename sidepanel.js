@@ -1965,6 +1965,7 @@ async function closeTabsWithUndo(tabsOrIds) {
     if (!byWindow.has(t.windowId)) byWindow.set(t.windowId, []);
     byWindow.get(t.windowId).push(t);
   }
+  const nextActiveByWindow = new Map();
   for (const [winId, winTabs] of byWindow.entries()) {
     const anyClosingHere = winTabs.some((t) => closingSet.has(t.id));
     const remainingHere = winTabs.filter((t) => !closingSet.has(t.id));
@@ -1975,10 +1976,27 @@ async function closeTabsWithUndo(tabsOrIds) {
         return;
       }
       await chrome.tabs.create({ windowId: winId, url: homeUrl, active: true }).catch(() => {});
+    } else if (anyClosingHere && remainingHere.length > 0 && winTabs.some((t) => closingSet.has(t.id) && t.active)) {
+      // Closing the active tab -> switch back to the most recently opened/used remaining tab in this window
+      const recencyScore = (t) =>
+        Math.max(
+          typeof t.lastAccessed === "number" && Number.isFinite(t.lastAccessed) ? t.lastAccessed : 0,
+          Number(state.tabTimestamps?.[String(t.id)] || 0),
+          Number(displayOrderTimestamps.get(t.id) || 0)
+        );
+      const bestTab = [...remainingHere].sort(
+        (a, b) => recencyScore(b) - recencyScore(a) || (b.id ?? 0) - (a.id ?? 0)
+      )[0];
+      if (bestTab?.id !== undefined) {
+        nextActiveByWindow.set(winId, bestTab.id);
+      }
     }
   }
 
   for (const id of ids) optimisticRemoveTab(id);
+  for (const targetTabId of nextActiveByWindow.values()) {
+    await chrome.tabs.update(targetTabId, { active: true }).catch(() => {});
+  }
   try {
     await chrome.tabs.remove(ids);
   } catch {
